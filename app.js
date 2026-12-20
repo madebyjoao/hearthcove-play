@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import * as R from './rules.js?v=24115a3e26';
+import * as R from './rules.js?v=d59231597d';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;
-const VERSION='0.3.1';
+const VERSION='0.3.2';
 const SAVE='hearthcove-preview-v1'; // keep this key: saves must survive updates
 $('ver').textContent='v'+VERSION;
 const {CH,GEN,PLOTS,COLS,ROWS}=R;
@@ -249,7 +249,6 @@ $('fireB').onclick=()=>modal(`<h2 class="tt">Hearth fire</h2><p>Drag items you d
 function drawBar(){
   $('bagN').textContent=`${S.store.length}/${S.slots}`;
   $('fireM').style.height=Math.round(S.fire*100)+'%';
-  $('giftB').style.display=S.gifts.length?'':'none';$('giftN').textContent=S.gifts.length;
 }
 /* gifts from the town (new generators) */
 function placeGifts(){
@@ -259,7 +258,7 @@ function placeGifts(){
   if(S.gifts.length&&placed===0)toast('<div class="t tt">Make room</div><div class="s tt">Gifts from town are waiting</div>');
   if(placed)after();
 }
-$('giftB').onclick=placeGifts;
+
 
 /* dragon roost */
 function sendToRoost(i){
@@ -296,7 +295,8 @@ const bookDot=()=>{const any=R.BOOK.some(k=>R.bookDone(S,k)&&!S.trophy[k]);$('bo
 function drawOrders(){
   while(S.orders.length<4)S.orders.push(R.newOrder(S));
   const h=R.have(S);
-  $('orders').innerHTML=S.orders.map(o=>{
+  const gift=S.gifts.length?`<div class="ord giftc"><svg viewBox="0 0 40 40"><use href="#i-gift"/></svg><b>${S.gifts.length} gift${S.gifts.length>1?'s':''} from town</b><button class="tt" id="giftP">Place</button></div>`:'';
+  $('orders').innerHTML=gift+S.orders.map(o=>{
     const m={...h};
     const ws=o.wants.map(w=>{const k=w.k+w.t;const ok=m[k]>0;if(ok)m[k]--;return `<div class="w${ok?' ok':''}"><img src="${I[CH[w.k].items[w.t]]}" alt="${CH[w.k].names[w.t]}"></div>`}).join('');
     const rd=R.orderReady(o,h);
@@ -309,9 +309,10 @@ function markWanted(){
   items.forEach((e,i)=>{if(!e)return;const c=S.board[i];e.classList.toggle('want',!!(c&&!c.g&&!c.s&&want.has(c.k+c.t)))});
 }
 $('orders').addEventListener('click',e=>{
+  if(e.target.closest('#giftP')){placeGifts();return}
   const card0=e.target.closest('.ord');
   const b=e.target.closest('.serve');
-  if(!b){if(card0){const o=S.orders.find(x=>x.id==card0.dataset.id);if(o){const w=o.wants[0];$('infIc').src=I[CH[w.k].items[w.t]];$('infIc').style.visibility='';
+  if(!b){if(card0&&!card0.classList.contains('giftc')){const o=S.orders.find(x=>x.id==card0.dataset.id);if(o){const w=o.wants[0];$('infIc').src=I[CH[w.k].items[w.t]];$('infIc').style.visibility='';
     $('infTx').innerHTML=`<b>${o.n}</b>Wants ${o.wants.map(w=>CH[w.k].names[w.t]).join(' and ')}.<div class="ch">${chainRow(w.k,w.t)}</div>`}}return}
   const o=S.orders.find(x=>x.id==b.dataset.id);if(!o||!R.orderReady(o,R.have(S)))return;
   const card=b.closest('.ord'),cr=card.getBoundingClientRect();
@@ -341,7 +342,9 @@ function showView(v){
   else{town&&town.refresh()}
   townActive=!b;
 }
-addEventListener('resize',()=>{if($('board').classList.contains('on'))layout()});
+function relayout(){if($('board').classList.contains('on'))layout();town&&town.resize()}
+const onRot=()=>[0,120,400,900].forEach(t=>setTimeout(relayout,t));
+addEventListener('resize',onRot);addEventListener('orientationchange',onRot);window.visualViewport?.addEventListener('resize',onRot);
 
 /* ---------- TOWN (three.js) ---------- */
 let townActive=true,town=null,peek=false,openP=null;
@@ -527,7 +530,13 @@ async function startTown(){
     cam.position.set(x,y,z);cam.lookAt(rig.tx,0,rig.tz);
   }
   function resize(){const w=wrap.clientWidth,h=wrap.clientHeight;RD.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
-  resize();addEventListener('resize',()=>{resize();const f=fitDist();goal.dist=Math.min(Math.max(goal.dist,f*.45),f*1.1)});
+  resize();
+  // after a rotation, re-frame the island for the new shape (portrait needs to be further away)
+  let wasPortrait=wrap.clientWidth<wrap.clientHeight,lastW=0,lastH=0;
+  function townResize(){const w=wrap.clientWidth,h=wrap.clientHeight;if(w===lastW&&h===lastH)return;lastW=w;lastH=h;resize();
+    const por=w<h,f=fitDist();
+    if(por!==wasPortrait){wasPortrait=por;goal.dist=rig.dist=f;goal.tx=rig.tx=0;goal.tz=rig.tz=1.6}
+    else goal.dist=Math.min(Math.max(goal.dist,f*.45),f*1.1)}
   const ptrs=new Map();let pinch0=0,dist0=0,tapStart=null;
   wrap.addEventListener('pointerdown',e=>{wrap.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(ptrs.size===1)tapStart={x:e.clientX,y:e.clientY,t:performance.now()};
@@ -657,7 +666,7 @@ async function startTown(){
     RD.render(scene,cam);placeMarks();
   }
   frame();
-  town={open:id=>openPlot(PLOTS.find(p=>p.id===id)),refresh(){buildMarks();resize()},dragons,reopen(){if(openP&&sheet.classList.contains('on'))openPlot(openP)}};
+  town={resize:townResize,open:id=>openPlot(PLOTS.find(p=>p.id===id)),refresh(){buildMarks();resize()},dragons,reopen(){if(openP&&sheet.classList.contains('on'))openPlot(openP)}};
   window.__town={RD,scene,cam,rig,goal};
   $('lbar').style.width='100%';setTimeout(()=>$('loading').remove(),150);
 }

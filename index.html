@@ -201,9 +201,9 @@ button{font:inherit;border:0;cursor:pointer;color:inherit}
 <div id="board">
   <div id="bwrap">
     <div id="orders"></div>
-    <div id="gridbox"><div id="grid"></div><button class="roundb" id="bookB" aria-label="Collection book"><svg viewBox="0 0 40 40"><use href="#i-book"/></svg></button><button id="giftB" style="display:none" aria-label="Gifts from town"><svg viewBox="0 0 40 40"><use href="#i-gift"/></svg><span id="giftN">1</span></button></div>
+    <div id="gridbox"><div id="grid"></div></div>
     <div id="info"><button class="big" id="goTown" aria-label="Back to town"><svg viewBox="0 0 40 40"><use href="#i-map"/></svg></button><img class="ic" id="infIc" alt="" style="visibility:hidden"><div class="tx" id="infTx"><b>Welcome to Hearthcove</b>Tap a generator (the items with a level badge) to make things. Drag two alike together to merge.</div>
-      <div class="tools"><button class="tool" id="bagB" aria-label="Storage chest"><svg viewBox="0 0 40 40"><use href="#i-bag"/></svg><span id="bagN">0/4</span></button><button class="tool" id="fireB" aria-label="Hearth fire"><span class="fmeter"><i id="fireM"></i></span><svg viewBox="0 0 40 40"><use href="#i-fire"/></svg><span>Burn</span></button></div></div>
+      <div class="tools"><button class="tool" id="bookB" aria-label="Collection book"><svg viewBox="0 0 40 40"><use href="#i-book"/></svg><span>Book</span></button><button class="tool" id="bagB" aria-label="Storage chest"><svg viewBox="0 0 40 40"><use href="#i-bag"/></svg><span id="bagN">0/4</span></button><button class="tool" id="fireB" aria-label="Hearth fire"><span class="fmeter"><i id="fireM"></i></span><svg viewBox="0 0 40 40"><use href="#i-fire"/></svg><span>Burn</span></button></div></div>
   </div>
   <div class="note">Preview · sample orders</div>
 </div>
@@ -215,13 +215,16 @@ button{font:inherit;border:0;cursor:pointer;color:inherit}
 .it.g3::before{content:"";position:absolute;inset:6%;border-radius:50%;background:radial-gradient(#ffe9a0aa,#ffe9a000 70%)}
 .ghost{position:fixed;z-index:60;pointer-events:none;transform:translate(-50%,-60%) scale(1.15);filter:drop-shadow(0 8px 6px #0004);display:grid;place-items:center}
 .ghost img{width:88%;height:88%;object-fit:contain}.ghost .gl{position:absolute;left:4%;top:2%;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#7b3fc4;border:2px solid #fff;color:#fff;font:400 11px/14px "Lilita One"}
-#info .tools{display:flex;gap:6px;flex:none}
-.tool{position:relative;width:52px;height:56px;border-radius:14px;background:#fff;border:2px solid #ead2a8;box-shadow:0 3px 0 #0002;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px;font:800 11px Nunito;color:#8a5a2b;transition:transform .15s}
-.tool svg{width:32px;height:32px}
+#info .tools{display:flex;gap:5px;flex:none}#info .ic{display:none}#info{gap:8px;padding:6px 8px}#goTown{width:52px;height:52px;border-radius:16px}#goTown svg{width:30px;height:30px}
+.tool{position:relative;width:46px;height:54px;border-radius:14px;background:#fff;border:2px solid #ead2a8;box-shadow:0 3px 0 #0002;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px;font:800 11px Nunito;color:#8a5a2b;transition:transform .15s}
+.tool svg{width:30px;height:30px}
 .dragging .tool{border-color:#3e9cf2;background:#eef7ff}
 .tool.hot{transform:scale(1.15);border-color:#ffaa1d;background:#fff4d0}
 .fmeter{position:absolute;left:4px;bottom:5px;top:5px;width:5px;border-radius:3px;background:#0001;overflow:hidden;display:flex;align-items:flex-end}
 .fmeter i{display:block;width:100%;background:#ff8a1e}
+.ord.giftc{background:#e9f5ff;padding-left:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:110px}
+.ord.giftc svg{width:44px;height:44px;animation:hop 1.6s infinite}.ord.giftc b{font-size:12px;color:#2f6fb0}
+.ord.giftc button{margin-top:4px;padding:5px 12px;border-radius:12px;background:linear-gradient(#7cc4ff,#2f86e6);border:2px solid #fff;box-shadow:0 3px 0 #1f5fa8;font-size:15px}
 #giftB{position:absolute;right:-8px;top:-14px;width:54px;height:54px;border-radius:16px;background:#fff;border:3px solid #fff;box-shadow:0 4px 0 #0003;display:grid;place-items:center;animation:hop 1.6s infinite;z-index:3}
 #giftB svg{width:40px;height:40px}
 #giftB span{position:absolute;right:-6px;top:-6px;min-width:22px;height:22px;border-radius:11px;background:#e8533f;color:#fff;border:2px solid #fff;font:900 12px/18px Nunito}
@@ -248,7 +251,7 @@ button{font:inherit;border:0;cursor:pointer;color:inherit}
 .roundb svg{width:36px;height:36px}
 .roundb.dot::after{content:"";position:absolute;right:-4px;top:-4px;width:16px;height:16px;border-radius:50%;background:#e8533f;border:2px solid #fff}
 #bookT{left:calc(var(--sal) + 14px);top:calc(var(--sat) + 120px)}
-#bookB{left:-14px;top:-18px;z-index:3;width:42px;height:42px;border-radius:13px}#bookB svg{width:28px;height:28px}
+.tool.dot::after{content:"";position:absolute;right:-4px;top:-4px;width:14px;height:14px;border-radius:50%;background:#e8533f;border:2px solid #fff}
 .send{display:block;margin:4px 0 2px;padding:5px 12px;border-radius:12px;background:linear-gradient(#ffd75a,#ffaa1d);border:2px solid #fff;box-shadow:0 3px 0 #c47a0c;font-size:15px}
 .ord .rw img{width:22px;height:22px;vertical-align:-6px;object-fit:contain}
 .slots.s3{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -276,7 +279,7 @@ button{font:inherit;border:0;cursor:pointer;color:inherit}
 <div id="upd">Updating to the new version…</div>
 
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
-<script src="icons.js?v=24115a3e26"></script>
-<script type="module" src="app.js?v=24115a3e26"></script>
+<script src="icons.js?v=d59231597d"></script>
+<script type="module" src="app.js?v=d59231597d"></script>
 </body>
 </html>
