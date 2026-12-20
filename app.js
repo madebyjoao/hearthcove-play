@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import * as R from './rules.js?v=d59231597d';
+import * as R from './rules.js?v=2043e1a49f';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;
-const VERSION='0.3.2';
+const VERSION='0.3.3';
 const SAVE='hearthcove-preview-v1'; // keep this key: saves must survive updates
 $('ver').textContent='v'+VERSION;
 const {CH,GEN,PLOTS,COLS,ROWS}=R;
@@ -136,7 +136,11 @@ function showInfo(c){
   $('infTx').innerHTML=`<b>${ch.names[c.t]}</b>${hint}${ch.collect&&!c.s?`<button class="send tt" id="colB">Collect +${ch.val[c.t]}</button>`:''}<div class="ch">${chainRow(c.k,c.t)}</div>`;
   const cb=$('colB');if(cb)cb.onclick=()=>collect(sel);
 }
-function select(i){if(sel>=0)cells[sel].classList.remove('sel');sel=i;if(i>=0){cells[i].classList.add('sel');showInfo(S.board[i])}}
+const TIPS=['Tap an item to see what it becomes.','Drag two alike together to merge them.','Drop junk on the fire to get energy back.','Generators: merge two alike to level them up.','Restore buildings in town to unlock new generators.'];
+let tipN=0;
+function clearInfo(){$('infTx').innerHTML=`<b>Hearthcove</b>${TIPS[tipN++%TIPS.length]}`}
+// clearing the selection also clears the bar, so it never shows an item that is gone
+function select(i){if(sel>=0)cells[sel].classList.remove('sel');sel=i;if(i>=0&&S.board[i]){cells[i].classList.add('sel');showInfo(S.board[i])}else{sel=-1;clearInfo()}}
 function popItem(i){if(!items[i])return;items[i].classList.remove('pop');void items[i].offsetWidth;items[i].classList.add('pop')}
 function shake(i){if(!items[i])return;items[i].classList.remove('shake');void items[i].offsetWidth;items[i].classList.add('shake')}
 
