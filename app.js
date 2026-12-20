@@ -1,24 +1,15 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import * as R from './rules.js?v=85cec7074a';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;
-const VERSION='0.1.1';
+const VERSION='0.2.0';
 const SAVE='hearthcove-preview-v1'; // keep this key: saves must survive updates
 $('ver').textContent='v'+VERSION;
+const {CH,GEN,PLOTS,COLS,ROWS}=R;
 
-/* ---------- game data ---------- */
-const CH={
-  stew:{n:'Hearth',items:['f_carrot','f_cheese','f_ham','stew_bowl','pot_A_stew','food_dinner'],names:['Carrot','Cheese','Roast ham','Stew bowl','Stew pot','Harbour feast']},
-  forge:{n:'Forge',items:['dagger','sword_1handed','axe_1handed','sword_2handed_color','sword_shield_gold'],names:['Dagger','Sword','Axe','Greatsword','Town crest']},
-  alch:{n:'Alchemy',items:['bottle_C_green','bottle_B_green','bottle_A_green','bottle_A_labeled_green','spellbook_closed','spellbook_open','staff'],names:['Vial','Flask','Potion','Elixir','Old tome','Open tome','Sage staff']},
-  light:{n:'Lamplight',items:['candle','candle_lit','candle_triple','torch_lit'],names:['Candle','Lit candle','Candle trio','Torch']},
-  coin:{n:'Coins',items:['coin','coin_stack_small','coin_stack_medium','coin_stack_large','chest'],names:['Coin','Coins','Coin pile','Coin heap','Treasure chest'],val:[5,15,40,100,260]},
-  bolt:{n:'Energy',items:['bolt1','bolt2','bolt3','bolt4'],names:['Spark','Double spark','Storm jar','Thunder orb'],val:[2,5,12,30]}
-};
-const GEN={stew:{img:'stove_single',n:'Hearth stove'},forge:{img:'g_blacksmith',n:'Little forge'},alch:{img:'keg_decorated',n:'Alchemy bench'},light:{img:'shelf_small_candles',n:'Candle shelf'},coin:{img:'trunk_large_A',n:'Old sea trunk'}};
-const VIL=[{id:'v_Barbarian',n:'Bram, innkeeper'},{id:'v_Knight',n:'Sir Aldo'},{id:'v_Mage',n:'Mirel the sage'},{id:'v_Rogue_Hooded',n:'Fen the fisher'}];
-// energy icons drawn as svg
+// energy items drawn as svg
 const boltSvg=n=>{const b='<path d="M23 2 7 23h11l-3 15 18-22H21z" fill="#ffc21f" stroke="#b9620a" stroke-width="2.5" stroke-linejoin="round"/>';
  const g=[`<g transform="translate(10 6) scale(.8)">${b}</g>`,`<g transform="translate(2 8) scale(.7)">${b}</g><g transform="translate(18 4) scale(.75)">${b}</g>`,
  `<rect x="10" y="8" width="28" height="36" rx="8" fill="#ffe9a8" stroke="#b9620a" stroke-width="2.5"/><rect x="14" y="3" width="20" height="7" rx="2" fill="#c27a3a" stroke="#6b3d14" stroke-width="2"/><g transform="translate(13 12) scale(.6)">${b}</g>`,
@@ -26,41 +17,16 @@ const boltSvg=n=>{const b='<path d="M23 2 7 23h11l-3 15 18-22H21z" fill="#ffc21f
  return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">${g}</svg>`)};
 for(let i=0;i<4;i++)I['bolt'+(i+1)]=boltSvg(i);
 const icon=c=>c.g?I[GEN[c.g].img]:I[CH[c.k].items[c.t]];
-const nameOf=c=>c.g?GEN[c.g].n:CH[c.k].names[c.t];
-
-const PLOTS=[
- {id:'tavern',m:'b_tavern',q:1,r:0,n:'The Drowsy Kraken',d:'The inn where sailors swap tall tales.',cost:[0,900,1800],lv:1},
- {id:'market',m:'b_market',q:-1,r:1,n:'Harbour Market',d:'Stalls for fish, spice and trinkets.',cost:[0,800,1600],lv:1},
- {id:'windmill',m:'b_windmill',q:-3,r:0,n:'Old Windmill',d:'Grinds the flour for the whole cove.',cost:[0,700,1400],lv:1},
- {id:'home1',m:'b_home_A',q:2,r:1,n:"Fisher's Cottage",d:"Fen's little home by the water.",cost:[0,500,1000],lv:1},
- {id:'forge',m:'b_blacksmith',q:2,r:-1,n:'Ironbark Forge',d:'Its fire went out in the storm.',cost:[400,900,1800],lv:0},
- {id:'temple',m:'b_church',q:-2,r:-1,n:'Temple of the Tide',d:'The bell that calls the boats home.',cost:[600,1200,2400],lv:0},
- {id:'home2',m:'b_home_B',q:-1,r:3,n:"Weaver's House",d:'Sails, nets and warm wool.',cost:[300,700,1400],lv:0},
- {id:'mill',m:'b_lumbermill',q:-3,r:2,n:'Sawmill',d:'Planks for every repair in town.',cost:[500,1000,2000],lv:0},
- {id:'home3',m:'b_home_A',q:0,r:2,n:'Harbour Cottage',d:'Empty since the storm.',cost:[300,600,1200],lv:0},
- {id:'tower',m:'b_tower_A',q:3,r:-3,n:'Stargazer Tower',d:"Mirel's tower. Something glows inside.",cost:[900,1800,3600],lv:0,need:5},
- {id:'keep',m:'b_castle',q:0,r:-3,n:'Hearthcove Keep',d:'The old keep on the hill.',cost:[2500,5000,9000],lv:0,need:8}
-];
+const nameOf=c=>c.g?GEN[c.g].n+' '+['','I','II','III'][c.l||1]:CH[c.k].names[c.t];
+const ROMAN=['','I','II','III'];
 
 /* ---------- state ---------- */
-const COLS=7,ROWS=9;
-function freshBoard(){
-  const b=Array(COLS*ROWS).fill(null);
-  const put=(x,y,c)=>b[y*COLS+x]=c;
-  put(0,0,{g:'stew'});put(2,0,{g:'forge'});put(4,0,{g:'alch'});put(6,0,{g:'light'});put(3,8,{g:'coin'});
-  put(1,1,{k:'stew',t:0});put(1,2,{k:'stew',t:0});put(3,1,{k:'forge',t:1});put(5,1,{k:'alch',t:0});put(5,2,{k:'alch',t:0});
-  put(0,3,{k:'light',t:0});put(6,3,{k:'coin',t:1});put(2,4,{k:'bolt',t:0});put(4,3,{k:'stew',t:1});
-  // sealed items further down: merge a match into them to free them
-  put(0,7,{k:'alch',t:2,s:1});put(1,8,{k:'forge',t:2,s:1});put(5,7,{k:'stew',t:2,s:1});put(6,8,{k:'light',t:2,s:1});put(2,6,{k:'coin',t:2,s:1});
-  return b;
-}
 let S;
-function fresh(){return {coins:1250,gems:120,energy:60,emax:100,xp:0,lvl:3,eAt:Date.now(),board:freshBoard(),orders:[],disc:{stew:1,forge:2,alch:0,light:0,coin:1,bolt:0},plots:Object.fromEntries(PLOTS.map(p=>[p.id,p.lv])),oid:0}}
 function load(){
   const h=window.claude?.hot?.data;
-  if(h&&h.board)return h;
-  try{const j=JSON.parse(localStorage.getItem(SAVE));if(j&&j.board)return j}catch(e){}
-  return fresh();
+  if(h&&h.board)return R.migrate(h);
+  try{const j=JSON.parse(localStorage.getItem(SAVE));if(j&&j.board)return R.migrate(j)}catch(e){}
+  return R.fresh();
 }
 function save(){try{localStorage.setItem(SAVE,JSON.stringify(S))}catch(e){}}
 window.claude?.hot?.snapshot?.(()=>S);
@@ -70,15 +36,26 @@ const fmt=n=>n.toLocaleString('en-US');
 $('ava').innerHTML=`<img src="${I.v_Rogue}" alt="">`;
 function hud(){
   $('vE').textContent=S.energy;$('vC').textContent=fmt(S.coins);$('vG').textContent=fmt(S.gems);$('lvl').textContent=S.lvl;
+  $('xpb').style.width=Math.min(100,100*S.xp/R.xpNeed(S.lvl))+'%';
 }
 const bump=id=>{const e=$(id);e.classList.remove('bump');void e.offsetWidth;e.classList.add('bump')};
 setInterval(()=>{
-  const per=30000;
-  if(S.energy>=S.emax){S.eAt=Date.now();$('eT').textContent='Full';return}
-  const left=per-(Date.now()-S.eAt);
-  if(left<=0){S.energy++;S.eAt=Date.now();hud();save()}
-  const s=Math.max(0,Math.ceil(left/1000));$('eT').textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+  if(!S)return;
+  if(R.regen(S,Date.now())){hud();save()}
+  if(S.energy>=R.ENERGY_MAX){$('eT').textContent='Full';return}
+  const s=Math.max(0,Math.ceil((R.REGEN_MS-(Date.now()-S.eAt))/1000));$('eT').textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
 },250);
+// gems -> energy refill (the safety valve)
+const REFILL={gems:20,energy:60};
+$('pE').onclick=()=>{
+  const ok=S.gems>=REFILL.gems;
+  modal(`<h2 class="tt">Need energy?</h2><p>Energy refills by itself (1 every ${R.REGEN_MS/1000} s, up to ${R.ENERGY_MAX}). Serving orders and burning items in the hearth fire also give some back.</p>
+   <button class="btn tt${ok?'':' off'}" id="mRef"><svg viewBox="0 0 40 40" class="bi"><use href="#i-bolt"/></svg>+${REFILL.energy} for <svg viewBox="0 0 40 40" class="bi"><use href="#i-gem"/></svg>${REFILL.gems}</button>`);
+  $('mRef').onclick=()=>{if(S.gems<REFILL.gems)return;S.gems-=REFILL.gems;S.energy+=REFILL.energy;closeModal();hud();bump('pE');save()};
+};
+function modal(html){$('mBody').innerHTML=html;$('modal').classList.add('on')}
+function closeModal(){$('modal').classList.remove('on')}
+$('modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.closest('.mx'))closeModal()});
 
 /* ---------- toast & fx ---------- */
 let tT;
@@ -88,13 +65,15 @@ function burst(x,y,size){
   for(let i=0;i<8;i++){const s=document.createElement('div');s.className='fx spark';const a=i/8*Math.PI*2,d=size*.7;
    s.style.cssText=`left:${x-5}px;top:${y-5}px;--dx:${Math.cos(a)*d}px;--dy:${Math.sin(a)*d}px`;document.body.appendChild(s);setTimeout(()=>s.remove(),650)}
 }
-function fly(src,from,toId,done){
-  const r=$(toId).getBoundingClientRect();
-  const f=document.createElement('img');f.src=src;f.className='fx fly';f.style.left=from.x+'px';f.style.top=from.y+'px';document.body.appendChild(f);
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.left=(r.left+14)+'px';f.style.top=(r.top+r.height/2)+'px';f.style.transform='translate(-50%,-50%) scale(.6)'}));
+function flyTo(src,from,el,done,size=40){
+  const r=el.getBoundingClientRect();
+  const f=document.createElement('img');f.src=src;f.className='fx fly';f.style.cssText=`left:${from.x}px;top:${from.y}px;width:${size}px;height:${size}px`;document.body.appendChild(f);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.left=(r.left+r.width/2)+'px';f.style.top=(r.top+r.height/2)+'px';f.style.transform='translate(-50%,-50%) scale(.6)'}));
   setTimeout(()=>{f.remove();done&&done()},620);
 }
+const fly=(src,from,toId,done)=>{const r=$(toId).getBoundingClientRect();flyTo(src,from,{getBoundingClientRect:()=>({left:r.left,top:r.top,width:28,height:r.height})},done)};
 const coinImg='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="#ffc83a" stroke="#b26c0c" stroke-width="2.5"/><circle cx="20" cy="20" r="11" fill="none" stroke="#c98612" stroke-width="2"/></svg>');
+const gemImg='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><path d="M8 15 14 7h12l6 8-12 17z" fill="#b44ee6" stroke="#5b1590" stroke-width="2.3" stroke-linejoin="round"/></svg>');
 
 /* ---------- BOARD ---------- */
 const grid=$('grid');
@@ -105,7 +84,7 @@ function layout(){
   document.body.classList.toggle('land',land);
   const top=parseFloat(getComputedStyle($('bwrap')).top)||70;
   let availW,availH;
-  if(land){availW=innerWidth-290-24;availH=innerHeight-top-16}
+  if(land){availW=innerWidth-300-24;availH=innerHeight-top-12}
   else{availW=Math.min(innerWidth-16,560);availH=innerHeight-top-$('orders').offsetHeight-$('info').offsetHeight-34}
   cs=Math.floor(Math.max(34,Math.min((availW-2*pad)/COLS,(availH-2*pad)/ROWS,76)));
   grid.style.width=(cs*COLS+2*pad)+'px';grid.style.height=(cs*ROWS+2*pad)+'px';
@@ -114,74 +93,81 @@ function layout(){
 }
 function pos(e,i){const x=i%COLS,y=i/COLS|0;Object.assign(e.style,{left:pad+x*cs+'px',top:pad+y*cs+'px',width:cs+'px',height:cs+'px'})}
 for(let i=0;i<COLS*ROWS;i++){const c=document.createElement('div');c.className='cell '+(((i%COLS)+(i/COLS|0))%2?'b':'a');grid.appendChild(c);cells.push(c)}
+function itemHtml(c){return `<img src="${icon(c)}" alt="">${c.g?`<span class="gl">${ROMAN[c.l||1]}</span>`:''}`}
 function drawItem(i,anim){
   if(items[i]){items[i].remove();items[i]=null}
   const c=S.board[i];if(!c)return;
-  const e=document.createElement('div');e.className='it'+(c.g?' gen':'')+(c.s?' seal':'')+(anim?' '+anim:'');
-  e.innerHTML=`<img src="${icon(c)}" alt="">`;pos(e,i);grid.appendChild(e);items[i]=e;
+  const e=document.createElement('div');e.className='it'+(c.g?' gen g'+(c.l||1):'')+(c.s?' seal':'')+(anim?' '+anim:'');
+  e.innerHTML=itemHtml(c);pos(e,i);grid.appendChild(e);items[i]=e;
 }
-function drawBoard(){for(let i=0;i<COLS*ROWS;i++)drawItem(i);markWanted()}
+function drawBoard(){for(let i=0;i<COLS*ROWS;i++)drawItem(i);markWanted();drawBar()}
 function cellAt(cx,cy){const r=grid.getBoundingClientRect();const x=Math.floor((cx-r.left-pad)/cs),y=Math.floor((cy-r.top-pad)/cs);return x<0||y<0||x>=COLS||y>=ROWS?-1:y*COLS+x}
 function cellCenter(i){const r=grid.getBoundingClientRect();return{x:r.left+pad+(i%COLS+.5)*cs,y:r.top+pad+((i/COLS|0)+.5)*cs}}
 function nearestEmpty(i){
   const x0=i%COLS,y0=i/COLS|0;let best=-1,bd=1e9;
   S.board.forEach((c,j)=>{if(c)return;const d=Math.hypot(j%COLS-x0,(j/COLS|0)-y0)+Math.random()*.01;if(d<bd){bd=d;best=j}});return best;
 }
+function chainRow(k,cur){const d=S.disc[k]??-1;return CH[k].items.map((it,t)=>t<=d?`<img src="${I[it]}" class="${t===cur?'cur':''}" alt="">`:'<span>?</span>').join('')}
 function showInfo(c){
-  if(!c){return}
+  if(!c)return;
   $('infIc').src=icon(c);$('infIc').style.visibility='';
-  if(c.g){const ch=CH[c.g];$('infTx').innerHTML=`<b>${GEN[c.g].n}</b>Tap to make ${ch.names[0].toLowerCase()}s. Costs 1 energy.`;return}
-  const ch=CH[c.k];const d=S.disc[c.k];
-  const row=ch.items.map((it,t)=>t<=d?`<img src="${I[it]}" class="${t===c.t?'cur':''}" alt="">`:'<span>?</span>').join('');
-  const hint=c.s?'Sealed: merge a match into it to free it.':c.k==='coin'?'Tap to collect coins.':c.k==='bolt'?'Tap to collect energy.':c.t<ch.items.length-1?'Merge two to make something better.':'The best of its kind!';
-  $('infTx').innerHTML=`<b>${ch.names[c.t]}</b>${hint}<div class="ch">${row}</div>`;
+  if(c.g){const l=c.l||1,dr=R.GEN_DROP[l];
+    const odds=dr.map((p,t)=>p?`${CH[c.g].names[t]} ${Math.round(p*100)}%`:'').filter(Boolean).join(', ');
+    $('infTx').innerHTML=`<b>${nameOf(c)}</b>Tap: 1 energy. Makes ${odds}.${l<R.GEN_MAX?` Merge two to level ${ROMAN[l+1]}.`:' Top level!'}<div class="ch">${chainRow(c.g,-1)}</div>`;return}
+  const ch=CH[c.k];
+  const hint=c.s?'Sealed: merge a match into it to free it.':ch.collect?`Tap to collect ${ch.val[c.t]} ${ch.collect}.`:c.t<ch.items.length-1?'Merge two to make something better.':'The best of its kind!';
+  $('infTx').innerHTML=`<b>${ch.names[c.t]}</b>${hint}<div class="ch">${chainRow(c.k,c.t)}</div>`;
 }
 function select(i){if(sel>=0)cells[sel].classList.remove('sel');sel=i;if(i>=0){cells[i].classList.add('sel');showInfo(S.board[i])}}
+function popItem(i){if(!items[i])return;items[i].classList.remove('pop');void items[i].offsetWidth;items[i].classList.add('pop')}
+function shake(i){if(!items[i])return;items[i].classList.remove('shake');void items[i].offsetWidth;items[i].classList.add('shake')}
 
 function tapCell(i){
   const c=S.board[i];if(!c){select(-1);return}
   if(c.g){
-    if(S.energy<=0){toast(`<div class="t tt">Out of energy</div><div class="s tt">Serve orders to earn some back</div>`);items[i].classList.add('shake');return}
-    const j=nearestEmpty(i);if(j<0){toast('<div class="t tt">Board is full</div>');items[i].classList.add('shake');setTimeout(()=>items[i]?.classList.remove('shake'),300);return}
+    if(S.energy<=0){shake(i);$('pE').click();return}
+    const j=nearestEmpty(i);if(j<0){toast('<div class="t tt">Board is full</div><div class="s tt">Burn or store something</div>');shake(i);return}
     S.energy--;
-    let nk=c.g,nt=0;
-    if(c.g==='coin'){const r=Math.random();if(r<.25){nk='bolt'}else if(r<.35)nt=1}else if(Math.random()<.08)nk='bolt';
-    S.board[j]={k:nk,t:nt};discover(nk,nt,false);
-    items[i].classList.remove('pop');void items[i].offsetWidth;items[i].classList.add('pop');
-    drawItem(j,'pop');hud();select(i);after();return;
+    const d=R.genDrop(c);S.board[j]=d;discover(d.k,d.t,false);
+    popItem(i);drawItem(j,'pop');hud();select(i);after();return;
   }
   if(c.s){select(i);return}
-  if(c.k==='coin'||c.k==='bolt'){
-    const v=CH[c.k].val[c.t],p=cellCenter(i);
+  const ch=CH[c.k];
+  if(ch.collect){
+    const v=ch.val[c.t],p=cellCenter(i);
     S.board[i]=null;drawItem(i);select(-1);
-    if(c.k==='coin'){fly(coinImg,p,'pC',()=>{S.coins+=v;hud();bump('pC');save()})}
-    else{fly(I.bolt1,p,'pE',()=>{S.energy+=v;hud();bump('pE');save()})}
+    if(c.k==='coin')fly(coinImg,p,'pC',()=>{S.coins+=v;hud();bump('pC');save()});
+    else if(c.k==='gem')fly(gemImg,p,'pG',()=>{S.gems+=v;hud();bump('pG');save()});
+    else fly(I.bolt1,p,'pE',()=>{S.energy+=v;hud();bump('pE');save()});
     after();return;
   }
   select(i);
 }
 function discover(k,t,show=true){
-  if(t>S.disc[k]){S.disc[k]=t;if(show)toast(`<img src="${I[CH[k].items[t]]}" alt=""><div class="t tt">New: ${CH[k].names[t]}!</div>`,1500);S.xp+=5;return true}
+  if(t>(S.disc[k]??-1)){S.disc[k]=t;if(show&&t>0)toast(`<img src="${I[CH[k].items[t]]}" alt=""><div class="t tt">New: ${CH[k].names[t]}!</div>`,1500);levelUps(R.addXp(S,3));return true}
   return false;
 }
+function levelUps(n){if(!n)return;setTimeout(()=>{toast(`<svg viewBox="0 0 40 40" width="90" height="90"><use href="#i-star"/></svg><div class="t tt">Level ${S.lvl}!</div><div class="s tt">+10 gems, +30 energy</div>`,2000);hud();town&&town.refresh()},700)}
 function move(a,b){
   if(a===b)return;
   const A=S.board[a],B=S.board[b];
-  if(B&&!A.g&&!B.g&&A.k===B.k&&A.t===B.t&&!A.s&&A.t<CH[A.k].items.length-1){
-    // merge
+  const k=B?R.mergeKind(A,B):'swap';
+  if(k==='merge'||k==='unseal'){
     S.board[a]=null;S.board[b]={k:A.k,t:A.t+1};drawItem(a);drawItem(b,'pop');
-    const p=cellCenter(b);burst(p.x,p.y,cs*1.2);
+    const p=cellCenter(b);burst(p.x,p.y,cs*(k==='unseal'?1.4:1.2));
     discover(A.k,A.t+1);select(b);after();return;
   }
-  if(B&&B.s&&!A.g&&!A.s&&A.k===B.k&&A.t===B.t){
-    S.board[a]=null;S.board[b]={k:A.k,t:Math.min(A.t+1,CH[A.k].items.length-1)};drawItem(a);drawItem(b,'pop');
-    const p=cellCenter(b);burst(p.x,p.y,cs*1.4);discover(A.k,S.board[b].t);select(b);after();return;
+  if(k==='gen'){
+    const l=(A.l||1)+1;S.board[a]=null;S.board[b]={g:A.g,l};drawItem(a);drawItem(b,'pop');
+    const p=cellCenter(b);burst(p.x,p.y,cs*1.6);toast(`<img src="${I[GEN[A.g].img]}" alt=""><div class="t tt">${GEN[A.g].n} ${ROMAN[l]}!</div><div class="s tt">Makes better items now</div>`,1600);
+    select(b);after();return;
   }
-  if(B&&(B.s)){drawItem(a);return}
+  if(k!=='swap'){drawItem(a);shake(b);return}
   S.board[b]=A;S.board[a]=B||null;drawItem(a);drawItem(b);select(b);after();
 }
-// pointer: tap or drag
+// pointer: tap or drag (drop on the board, the storage chest or the hearth fire)
 let drag=null;
+const overEl=(el,x,y)=>{const r=el.getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom};
 grid.addEventListener('pointerdown',e=>{
   const i=cellAt(e.clientX,e.clientY);if(i<0)return;
   grid.setPointerCapture(e.pointerId);
@@ -191,40 +177,76 @@ grid.addEventListener('pointermove',e=>{
   if(!drag)return;
   const c=S.board[drag.i];
   if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>8&&c&&!c.s){
-    drag.moved=true;const g=document.createElement('img');g.src=icon(c);g.className='ghost';g.style.width=g.style.height=cs+'px';document.body.appendChild(g);drag.ghost=g;
+    drag.moved=true;const g=document.createElement('div');g.className='ghost';g.innerHTML=itemHtml(c);g.style.width=g.style.height=cs+'px';document.body.appendChild(g);drag.ghost=g;
     if(items[drag.i])items[drag.i].style.opacity=.25;
+    document.body.classList.add('dragging');
   }
   if(drag.moved){drag.ghost.style.left=e.clientX+'px';drag.ghost.style.top=e.clientY+'px';
-    const o=cellAt(e.clientX,e.clientY);if(o!==drag.over){if(drag.over>=0)cells[drag.over].classList.remove('hl');drag.over=o;if(o>=0)cells[o].classList.add('hl')}}
+    const o=cellAt(e.clientX,e.clientY);if(o!==drag.over){if(drag.over>=0)cells[drag.over].classList.remove('hl');drag.over=o;if(o>=0)cells[o].classList.add('hl')}
+    $('bagB').classList.toggle('hot',overEl($('bagB'),e.clientX,e.clientY));$('fireB').classList.toggle('hot',overEl($('fireB'),e.clientX,e.clientY));}
 });
 const endDrag=e=>{
-  if(!drag)return;const d=drag;drag=null;
+  if(!drag)return;const d=drag;drag=null;document.body.classList.remove('dragging');
   if(d.ghost)d.ghost.remove();if(d.over>=0)cells[d.over].classList.remove('hl');
+  $('bagB').classList.remove('hot');$('fireB').classList.remove('hot');
   if(items[d.i])items[d.i].style.opacity='';
   if(!d.moved){tapCell(d.i);return}
+  if(overEl($('fireB'),e.clientX,e.clientY)){burn(d.i);return}
+  if(overEl($('bagB'),e.clientX,e.clientY)){stash(d.i);return}
   const o=cellAt(e.clientX,e.clientY);if(o<0||o===d.i){drawItem(d.i);return}
   move(d.i,o);
 };
 grid.addEventListener('pointerup',endDrag);grid.addEventListener('pointercancel',endDrag);
 
-/* orders */
-function newOrder(){
-  const pool=['stew','forge','alch','light'];
-  const v=VIL[S.oid%VIL.length];S.oid++;
-  const n=Math.random()<.45?2:1;const wants=[];
-  for(let k=0;k<n;k++){const ch=pool[Math.random()*pool.length|0];const mx=Math.min(CH[ch].items.length-1,Math.max(1,S.disc[ch]+1));const t=1+Math.floor(Math.random()*Math.min(3,mx));wants.push({k:ch,t})}
-  const val=wants.reduce((a,w)=>a+(2**w.t)*30,0);
-  return {id:S.oid,v:v.id,n:v.n,wants,coins:val,xp:4*wants.length,e:2+wants.length};
+/* hearth fire: burn items for energy */
+function burn(i){
+  const c=S.board[i];
+  if(c.g||c.s||CH[c.k].collect){toast(`<div class="t tt">Can't burn that</div><div class="s tt">${c.g?'Generators stay on the board':c.s?'Free it first':'Tap it to collect instead'}</div>`);drawItem(i);return}
+  const e=R.burnItem(S,c);S.board[i]=null;drawItem(i);select(-1);
+  const r=$('fireB').getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2,60);
+  if(e)fly(I.bolt1,{x:r.left+r.width/2,y:r.top},'pE',()=>{hud();bump('pE')});
+  after();
 }
-function have(){const m={};S.board.forEach(c=>{if(c&&!c.g&&!c.s){const k=c.k+c.t;m[k]=(m[k]||0)+1}});return m}
-function orderReady(o,h){const m={...h};return o.wants.every(w=>{const k=w.k+w.t;if(m[k]>0){m[k]--;return true}return false})}
+/* storage chest */
+function stash(i){
+  const c=S.board[i];
+  if(S.store.length>=S.slots){toast('<div class="t tt">Chest is full</div>');drawItem(i);return}
+  S.store.push(c);S.board[i]=null;drawItem(i);select(-1);after();bump('bagB');
+}
+function openBag(){
+  const sl=[...Array(S.slots)].map((_,i)=>{const c=S.store[i];return `<button class="slot" data-i="${i}">${c?itemHtml(c):''}</button>`}).join('');
+  const more=S.slots<R.STORE_MAX;
+  modal(`<h2 class="tt">Storage chest</h2><p>Drag items onto the chest to keep them. Tap one to put it back on the board.</p><div class="slots">${sl}</div>
+   ${more?`<button class="btn tt${S.gems>=R.STORE_COST?'':' off'}" id="mSlot">+${R.STORE_STEP} slots for <svg viewBox="0 0 40 40" class="bi"><use href="#i-gem"/></svg>${R.STORE_COST}</button>`:''}`);
+  $('mBody').querySelectorAll('.slot').forEach(b=>b.onclick=()=>{const k=+b.dataset.i;const c=S.store[k];if(!c)return;const j=nearestEmpty(0);if(j<0){toast('<div class="t tt">Board is full</div>');return}
+    S.store.splice(k,1);S.board[j]=c;drawItem(j,'pop');after();openBag()});
+  const m=$('mSlot');if(m)m.onclick=()=>{if(S.gems<R.STORE_COST)return;S.gems-=R.STORE_COST;S.slots+=R.STORE_STEP;hud();after();openBag()};
+}
+$('bagB').onclick=openBag;
+$('fireB').onclick=()=>modal(`<h2 class="tt">Hearth fire</h2><p>Drag items you don't need onto the fire. It turns them into energy: bigger items give more. Generators and sealed items can't be burned.</p><div class="fm"><i style="width:${Math.round(S.fire*100)}%"></i></div><p class="sm">Next energy: ${Math.round(S.fire*100)}%</p>`);
+function drawBar(){
+  $('bagN').textContent=`${S.store.length}/${S.slots}`;
+  $('fireM').style.height=Math.round(S.fire*100)+'%';
+  $('giftB').style.display=S.gifts.length?'':'none';$('giftN').textContent=S.gifts.length;
+}
+/* gifts from the town (new generators) */
+function placeGifts(){
+  let placed=0;
+  while(S.gifts.length){const j=nearestEmpty(3);if(j<0)break;const c=S.gifts.shift();S.board[j]=c;placed++;
+    drawItem(j,'pop');const p=cellCenter(j);burst(p.x,p.y,cs*1.5);if(c.g)S.unl[c.g]=1;}
+  if(S.gifts.length&&placed===0)toast('<div class="t tt">Make room</div><div class="s tt">Gifts from town are waiting</div>');
+  if(placed)after();
+}
+$('giftB').onclick=placeGifts;
+
+/* orders */
 function drawOrders(){
-  while(S.orders.length<4)S.orders.push(newOrder());
-  const h=have();
+  while(S.orders.length<4)S.orders.push(R.newOrder(S));
+  const h=R.have(S);
   $('orders').innerHTML=S.orders.map(o=>{
     const m={...h};
     const ws=o.wants.map(w=>{const k=w.k+w.t;const ok=m[k]>0;if(ok)m[k]--;return `<div class="w${ok?' ok':''}"><img src="${I[CH[w.k].items[w.t]]}" alt="${CH[w.k].names[w.t]}"></div>`}).join('');
-    const rd=orderReady(o,h);
+    const rd=R.orderReady(o,h);
     return `<div class="ord${rd?' ready':''}" data-id="${o.id}"><div class="pt"><img src="${I[o.v]}" alt=""></div><div class="nm">${o.n}</div><div class="wants">${ws}</div>
     <div class="rw"><span><svg viewBox="0 0 40 40"><use href="#i-coin"/></svg>${o.coins}</span><span><svg viewBox="0 0 40 40"><use href="#i-bolt"/></svg>${o.e}</span><span><svg viewBox="0 0 40 40"><use href="#i-star"/></svg>${o.xp}</span></div>
     <button class="serve tt" data-id="${o.id}">Serve</button></div>`}).join('');
@@ -234,40 +256,42 @@ function markWanted(){
   items.forEach((e,i)=>{if(!e)return;const c=S.board[i];e.classList.toggle('want',!!(c&&!c.g&&!c.s&&want.has(c.k+c.t)))});
 }
 $('orders').addEventListener('click',e=>{
-  const b=e.target.closest('.serve');if(!b)return;
-  const o=S.orders.find(x=>x.id==b.dataset.id);if(!o||!orderReady(o,have()))return;
-  // remove items from board and fly them to the card
+  const card0=e.target.closest('.ord');
+  const b=e.target.closest('.serve');
+  if(!b){if(card0){const o=S.orders.find(x=>x.id==card0.dataset.id);if(o){const w=o.wants[0];$('infIc').src=I[CH[w.k].items[w.t]];$('infIc').style.visibility='';
+    $('infTx').innerHTML=`<b>${o.n}</b>Wants ${o.wants.map(w=>CH[w.k].names[w.t]).join(' and ')}.<div class="ch">${chainRow(w.k,w.t)}</div>`}}return}
+  const o=S.orders.find(x=>x.id==b.dataset.id);if(!o||!R.orderReady(o,R.have(S)))return;
   const card=b.closest('.ord'),cr=card.getBoundingClientRect();
   o.wants.forEach(w=>{const i=S.board.findIndex(c=>c&&!c.g&&!c.s&&c.k===w.k&&c.t===w.t);if(i>=0){const p=cellCenter(i);S.board[i]=null;drawItem(i);
-    const f=document.createElement('img');f.src=I[CH[w.k].items[w.t]];f.className='fx fly';f.style.left=p.x+'px';f.style.top=p.y+'px';document.body.appendChild(f);
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.left=cr.left+30+'px';f.style.top=cr.top+30+'px'}));setTimeout(()=>f.remove(),620)}});
+    flyTo(I[CH[w.k].items[w.t]],p,{getBoundingClientRect:()=>({left:cr.left,top:cr.top,width:60,height:60})})}});
+  S.orders=S.orders.filter(x=>x!==o);S.coins+=o.coins;S.energy+=o.e;const ups=R.addXp(S,o.xp);save();
   setTimeout(()=>{
     card.classList.add('out');
     const p={x:cr.left+cr.width/2,y:cr.top+cr.height/2};
-    fly(coinImg,p,'pC',()=>{S.coins+=o.coins;hud();bump('pC');save()});
-    setTimeout(()=>fly(I.bolt1,p,'pE',()=>{S.energy+=o.e;hud();bump('pE');save()}),120);
-    S.xp+=o.xp;
-    if(S.xp>=40){S.xp-=40;S.lvl++;setTimeout(()=>toast(`<svg viewBox="0 0 40 40" width="90" height="90"><use href="#i-star"/></svg><div class="t tt">Level ${S.lvl}!</div><div class="s tt">+20 gems</div>`,1800),700);S.gems+=20}
-    setTimeout(()=>{S.orders=S.orders.filter(x=>x!==o);after()},350);
+    $('vC').textContent=fmt(S.coins-o.coins);$('vE').textContent=S.energy-o.e;
+    fly(coinImg,p,'pC',()=>{hud();bump('pC')});
+    setTimeout(()=>fly(I.bolt1,p,'pE',()=>{hud();bump('pE')}),120);
+    levelUps(ups);
+    setTimeout(after,350);
   },500);
   select(-1);
 });
-function after(){drawOrders();markWanted();hud();save()}
+function after(){drawOrders();markWanted();hud();drawBar();save()}
 
 $('goTown').onclick=()=>showView('town');
 $('goBoard').onclick=()=>showView('board');
 function showView(v){
   const b=v==='board';$('board').classList.toggle('on',b);
   ['goBoard','restoreAll','tchip','marks'].forEach(id=>$(id).style.display=b?'none':'');
-  closeSheet();
-  if(b){layout();drawBoard();drawOrders();markWanted();layout()}
+  closeSheet();closeModal();
+  if(b){layout();drawBoard();drawOrders();markWanted();layout();setTimeout(placeGifts,400)}
   else{town&&town.refresh()}
   townActive=!b;
 }
 addEventListener('resize',()=>{if($('board').classList.contains('on'))layout()});
 
 /* ---------- TOWN (three.js) ---------- */
-let townActive=true,town=null;
+let townActive=true,town=null,peek=false;
 const sheet=$('sheet');
 function closeSheet(){sheet.classList.remove('on')}
 $('shX').onclick=closeSheet;
@@ -296,11 +320,11 @@ async function startTown(){
   const get=n=>{const o=lib[n].clone(true);o.position.set(0,0,0);return o};
 
   const wrap=$('town');
-  const R=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
-  R.setPixelRatio(Math.min(devicePixelRatio,2));R.outputColorSpace=THREE.SRGBColorSpace;
-  R.toneMapping=THREE.NeutralToneMapping;R.toneMappingExposure=1.0;
-  R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
-  wrap.appendChild(R.domElement);
+  const RD=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
+  RD.setPixelRatio(Math.min(devicePixelRatio,2));RD.outputColorSpace=THREE.SRGBColorSpace;
+  RD.toneMapping=THREE.NeutralToneMapping;RD.toneMappingExposure=1.0;
+  RD.shadowMap.enabled=true;RD.shadowMap.type=THREE.PCFSoftShadowMap;
+  wrap.appendChild(RD.domElement);
   const scene=new THREE.Scene();
   scene.fog=new THREE.Fog(0xcdeeff,38,80);
   const cam=new THREE.PerspectiveCamera(32,1,0.5,200);
@@ -416,7 +440,7 @@ async function startTown(){
   const pickables=[];
   function setPlot(p,anim){
     const old=plotObj[p.id];
-    const lv=S.plots[p.id];
+    const lv=peek?3:S.plots[p.id];
     const g=plotModel(p,lv);g.position.copy(hx(p.q,p.r));g.rotation.y=p.id==='keep'?0:(p.q>0?-.5:.5);
     g.scale.setScalar(1.3);g.userData.base=1.3;g.userData.plot=p;g.traverse(m=>{if(m.isMesh)m.userData.plot=p});
     world.add(g);plotObj[p.id]=g;
@@ -439,7 +463,7 @@ async function startTown(){
     const x=rig.tx+Math.sin(rig.az)*Math.cos(rig.el)*rig.dist, z=rig.tz+Math.cos(rig.az)*Math.cos(rig.el)*rig.dist, y=Math.sin(rig.el)*rig.dist;
     cam.position.set(x,y,z);cam.lookAt(rig.tx,0,rig.tz);
   }
-  function resize(){const w=wrap.clientWidth,h=wrap.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+  function resize(){const w=wrap.clientWidth,h=wrap.clientHeight;RD.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
   resize();addEventListener('resize',()=>{resize();const f=fitDist();goal.dist=Math.min(Math.max(goal.dist,f*.45),f*1.1)});
   const ptrs=new Map();let pinch0=0,dist0=0,tapStart=null;
   wrap.addEventListener('pointerdown',e=>{wrap.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -463,7 +487,7 @@ async function startTown(){
   function buildMarks(){
     marks.innerHTML='';
     PLOTS.forEach(p=>{const lv=S.plots[p.id];const locked=p.need&&S.lvl<p.need;
-      if(lv>=3)return;
+      if(lv>=3||peek)return;
       const e=document.createElement('div');
       const can=!locked&&S.coins>=p.cost[lv];
       e.className='mk '+(locked?'lock':can?'task':'cost');
@@ -478,18 +502,22 @@ async function startTown(){
     const w=wrap.clientWidth,h=wrap.clientHeight;
     for(const [id,e] of Object.entries(mk)){
       if(id==='_isle')v3.copy(lockSpot);else{const p=PLOTS.find(x=>x.id===id);v3.copy(hx(p.q,p.r));v3.y=(p.id==='keep'?2.4:p.id==='tower'?1.4:1.5)*(S.plots[id]?1.15:.75)}
+      if(id==='_isle'&&peek){e.style.opacity=0;continue}
       v3.project(cam);
       if(v3.z>1){e.style.opacity=0;continue}
       e.style.opacity=1;e.style.left=((v3.x+1)/2*w)+'px';e.style.top=((1-v3.y)/2*h)+'px';
     }
   }
   function openPlot(p){
+    if(peek)return;
     const lv=S.plots[p.id];const locked=p.need&&S.lvl<p.need;
     $('shT').textContent=p.n;$('shL').textContent=`Level ${lv}/3`;
     let h=`<p>${p.d}</p><div class="steps">${[1,2,3].map(k=>`<i class="${k<=lv?'on':''}"></i>`).join('')}</div>`;
     if(lv>=3)h+=`<p>Fully restored. The town loves it!</p>`;
     else if(locked)h+=`<p>Reach <b>level ${p.need}</b> to start this one.</p><button class="btn blue tt" id="shGo">Play the board</button>`;
     else{const c=p.cost[lv];const ok=S.coins>=c;
+      const gifts=R.plotGifts(p,lv+1).map(g=>`<span class="gift"><img src="${icon(g)}" alt="">${g.g?GEN[g.g].n+' '+ROMAN[g.l]:CH[g.k].names[g.t]}</span>`).join('');
+      h+=`<div class="rewards">Reward: ${gifts}<span class="gift"><svg viewBox="0 0 40 40"><use href="#i-star"/></svg>${R.PLOT_XP*(lv+1)} XP</span></div>`;
       h+=`<div class="cost"><svg viewBox="0 0 40 40"><use href="#i-coin"/></svg>${fmt(c)}</div><button class="btn tt${ok?'':' off'}" id="shDo">${lv===0?'Restore':'Upgrade'}</button>`;
       if(!ok)h+=`<button class="btn blue tt" id="shGo">Earn coins on the board</button>`}
     $('shB').innerHTML=h;sheet.classList.add('on');
@@ -505,19 +533,17 @@ async function startTown(){
     const old=plotObj[p.id];const sc=get('building_scaffolding');sc.position.copy(pp);sc.scale.setScalar(.01);sc.userData.grow=0;sc.userData.base=1.2;world.add(sc);
     dust(pp);
     setTimeout(()=>{dust(pp);},500);
-    setTimeout(()=>{world.remove(sc);S.plots[p.id]++;setPlot(p,true);dust(pp);buildMarks();save();
-      toast(`<svg viewBox="0 0 40 40" width="80" height="80"><use href="#i-hammer"/></svg><div class="t tt">${p.n}</div><div class="s tt">Level ${S.plots[p.id]}/3</div>`,1600)},1100);
+    const lv=++S.plots[p.id];const gifts=R.plotGifts(p,lv);S.gifts.push(...gifts);if(p.gen)S.unl[p.gen]=1;const ups=R.addXp(S,R.PLOT_XP*lv);save();
+    setTimeout(()=>{world.remove(sc);setPlot(p,true);dust(pp);buildMarks();hud();
+      toast(`<img src="${icon(gifts[0])}" alt=""><div class="t tt">${p.n} · ${lv}/3</div><div class="s tt">${gifts[0].g?GEN[gifts[0].g].n+' '+ROMAN[gifts[0].l]+' is on its way to the board':'Gifts are waiting on the board'}</div>`,2200);levelUps(ups)},1100);
     if(old)old.userData.shrink=0;
     growing.push(sc);
   }
   const growing=[];
   $('restoreAll').onclick=()=>{
-    const all=PLOTS.every(p=>S.plots[p.id]>=3);
-    if(!all){S._before=S._before||{...S.plots};PLOTS.forEach(p=>S.plots[p.id]=3);$('restoreAll').textContent='Back to my town'}
-    else{S.plots=S._before||Object.fromEntries(PLOTS.map(p=>[p.id,p.lv]));delete S._before;$('restoreAll').textContent='See it restored'}
-    PLOTS.forEach(p=>setPlot(p,true));buildMarks();save();
+    peek=!peek;$('restoreAll').textContent=peek?'Back to my town':'Peek: restored town';closeSheet();
+    PLOTS.forEach(p=>setPlot(p,true));buildMarks();
   };
-  if(PLOTS.every(p=>S.plots[p.id]>=3)&&S._before)$('restoreAll').textContent='Back to my town';
 
   buildMarks();
   const clock=new THREE.Clock();
@@ -534,11 +560,11 @@ async function startTown(){
     for(const o of Object.values(plotObj)){if(o.userData.grow!=null){o.userData.grow+=dt*2.2;const g=Math.min(1,o.userData.grow);o.scale.setScalar(Math.max(.01,back(g))*(o.userData.base||1));if(g>=1)delete o.userData.grow}}
     growing.forEach(o=>{if(o.userData.grow!=null){o.userData.grow=Math.min(1,o.userData.grow+dt*3);o.scale.setScalar(Math.max(.01,o.userData.grow)*o.userData.base)}});
     for(let i=puffs.length-1;i>=0;i--){const m=puffs[i];m.userData.t+=dt;m.position.addScaledVector(m.userData.v,dt);m.userData.v.multiplyScalar(.93);m.scale.setScalar(1+m.userData.t*2);m.material.opacity=Math.max(0,1-m.userData.t*1.6);if(m.userData.t>.7){world.remove(m);puffs.splice(i,1)}}
-    R.render(scene,cam);placeMarks();
+    RD.render(scene,cam);placeMarks();
   }
   frame();
   town={refresh(){buildMarks();resize()}};
-  window.__town={R,scene,cam,rig,goal};
+  window.__town={RD,scene,cam,rig,goal};
   $('lbar').style.width='100%';setTimeout(()=>$('loading').remove(),150);
 }
 

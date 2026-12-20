@@ -49,7 +49,7 @@ button{font:inherit;border:0;cursor:pointer;color:inherit}
 .ava{position:relative;width:50px;height:50px;border-radius:14px;background:linear-gradient(#ffd4f2,#e08fd8);border:3px solid #fff;box-shadow:0 3px 0 #0002;flex:none;overflow:hidden}
 .ava img{width:118%;margin:-4px 0 0 -9%}
 .lvl{position:absolute;left:-6px;bottom:-6px;width:26px;height:26px;border-radius:50%;background:#2f7fd8;border:2px solid #fff;display:grid;place-items:center;font-size:14px;z-index:2}
-.avaw{position:relative;flex:none}
+.avaw{position:relative;flex:none}.xp{position:absolute;left:4px;right:2px;bottom:-9px;height:7px;border-radius:4px;background:#0004;border:1.5px solid #fff;overflow:hidden}.xp i{display:block;height:100%;width:0;background:#5fd0ff;transition:width .4s}
 .pill{flex:1;display:flex;align-items:center;height:34px;border-radius:18px;background:var(--cream);border:2px solid #d9a868;box-shadow:inset 0 -3px 0 #ecd2a6,0 2px 0 #0002;position:relative;padding:0 10px 0 30px;justify-content:flex-end;font-family:"Lilita One";font-size:18px;color:var(--ink);max-width:150px}
 .pill svg{position:absolute;left:-8px;top:50%;transform:translateY(-50%);width:38px;height:38px;filter:drop-shadow(0 2px 0 #0003)}
 .pill .sub{position:absolute;left:50%;transform:translateX(-30%);bottom:-17px;font:800 11px Nunito;background:#5a5a6e;color:#fff;border-radius:8px;padding:0 6px;white-space:nowrap}
@@ -58,7 +58,7 @@ button{font:inherit;border:0;cursor:pointer;color:inherit}
 @keyframes bump{40%{transform:scale(1.12)}}
 </style>
 <div id="hud">
-  <div class="avaw"><div class="ava" id="ava"></div><div class="lvl tt" id="lvl">3</div></div>
+  <div class="avaw"><div class="ava" id="ava"></div><div class="lvl tt" id="lvl">1</div><div class="xp"><i id="xpb"></i></div></div>
   <div class="pill" id="pE"><svg viewBox="0 0 40 40"><use href="#i-bolt"/></svg><span id="vE">60</span><span class="sub" id="eT">0:30</span></div>
   <div class="pill" id="pC"><svg viewBox="0 0 40 40"><use href="#i-coin"/></svg><span id="vC">0</span></div>
   <div class="pill" id="pG"><svg viewBox="0 0 40 40"><use href="#i-gem"/></svg><span id="vG">0</span></div>
@@ -76,6 +76,9 @@ button{font:inherit;border:0;cursor:pointer;color:inherit}
     <symbol id="i-lock" viewBox="0 0 40 40"><path d="M13 18v-5a7 7 0 0 1 14 0v5" fill="none" stroke="#6d6d78" stroke-width="4"/><rect x="9" y="17" width="22" height="18" rx="4" fill="#c8c8d2" stroke="#5a5a66" stroke-width="2.5"/><circle cx="20" cy="25" r="3" fill="#5a5a66"/></symbol>
     <symbol id="i-play" viewBox="0 0 40 40"><path d="M10 6 34 20 10 34z" fill="#fff" stroke="#1f5fa8" stroke-width="2.5" stroke-linejoin="round"/></symbol>
     <symbol id="i-map" viewBox="0 0 40 40"><path d="M5 9l9-3 12 4 9-3v25l-9 3-12-4-9 3z" fill="#fff" stroke="#1f5fa8" stroke-width="2.4" stroke-linejoin="round"/><path d="M14 6v25M26 10v25" stroke="#1f5fa8" stroke-width="2"/></symbol>
+    <symbol id="i-fire" viewBox="0 0 40 40"><ellipse cx="20" cy="34" rx="15" ry="4" fill="#7a5a44"/><rect x="6" y="28" width="28" height="5" rx="2.5" fill="#9a5a2e" stroke="#5a3412" stroke-width="1.5" transform="rotate(-12 20 30)"/><rect x="6" y="28" width="28" height="5" rx="2.5" fill="#b06a36" stroke="#5a3412" stroke-width="1.5" transform="rotate(12 20 30)"/><path d="M20 4c3 6 10 9 10 17a10 10 0 0 1-20 0c0-5 3-7 4-11 1 3 2 4 4 5 0-4 0-7 2-11z" fill="#ff8a1e" stroke="#b9420a" stroke-width="2" stroke-linejoin="round"/><path d="M20 15c2 4 5 5 5 9a5 5 0 0 1-10 0c0-3 3-5 5-9z" fill="#ffe05a"/></symbol>
+    <symbol id="i-bag" viewBox="0 0 40 40"><rect x="5" y="15" width="30" height="20" rx="4" fill="#b8723a" stroke="#5a3412" stroke-width="2.2"/><path d="M5 19c0-8 6-12 15-12s15 4 15 12z" fill="#d08a48" stroke="#5a3412" stroke-width="2.2" stroke-linejoin="round"/><rect x="5" y="17" width="30" height="4" fill="#9aa6b8" stroke="#4a5262" stroke-width="1.5"/><rect x="17" y="18" width="6" height="8" rx="1.5" fill="#ffd24a" stroke="#8a5a0a" stroke-width="1.5"/></symbol>
+    <symbol id="i-gift" viewBox="0 0 40 40"><rect x="6" y="16" width="28" height="19" rx="3" fill="#5fb0ff" stroke="#1f5fa8" stroke-width="2.2"/><rect x="4" y="11" width="32" height="7" rx="2" fill="#7cc4ff" stroke="#1f5fa8" stroke-width="2.2"/><rect x="17" y="11" width="6" height="24" fill="#ffd24a" stroke="#8a5a0a" stroke-width="1.5"/><path d="M20 11c-3-7-10-7-9-2 1 3 6 2 9 2 3 0 8 1 9-2 1-5-6-5-9 2z" fill="#ffd24a" stroke="#8a5a0a" stroke-width="1.6"/></symbol>
     <symbol id="i-star" viewBox="0 0 40 40"><path d="M20 3l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z" fill="url(#gB)" stroke="#b9620a" stroke-width="2.2" stroke-linejoin="round"/></symbol>
   </defs>
 </svg>
@@ -104,7 +107,7 @@ button{font:inherit;border:0;cursor:pointer;color:inherit}
 <div id="marks"></div>
 <div id="tchip"></div>
 <button class="big" id="goBoard" aria-label="Play the board"><svg viewBox="0 0 40 40"><use href="#i-play"/></svg><span class="lab tt">Play</span></button>
-<button id="restoreAll">See it restored</button>
+<button id="restoreAll">Peek: restored town</button>
 
 <style>
 #sheet{position:absolute;z-index:40;left:0;right:0;bottom:0;padding:0 12px calc(var(--sab) + 12px);transform:translateY(110%);transition:transform .28s cubic-bezier(.2,1.3,.4,1)}
@@ -196,12 +199,49 @@ button{font:inherit;border:0;cursor:pointer;color:inherit}
 <div id="board">
   <div id="bwrap">
     <div id="orders"></div>
-    <div id="gridbox"><div id="grid"></div></div>
-    <div id="info"><button class="big" id="goTown" aria-label="Back to town"><svg viewBox="0 0 40 40"><use href="#i-map"/></svg></button><img class="ic" id="infIc" alt="" style="visibility:hidden"><div class="tx" id="infTx"><b>Welcome to Hearthcove</b>Tap a glowing generator to make items. Drag two alike together to merge.</div></div>
+    <div id="gridbox"><div id="grid"></div><button id="giftB" style="display:none" aria-label="Gifts from town"><svg viewBox="0 0 40 40"><use href="#i-gift"/></svg><span id="giftN">1</span></button></div>
+    <div id="info"><button class="big" id="goTown" aria-label="Back to town"><svg viewBox="0 0 40 40"><use href="#i-map"/></svg></button><img class="ic" id="infIc" alt="" style="visibility:hidden"><div class="tx" id="infTx"><b>Welcome to Hearthcove</b>Tap a generator (the items with a level badge) to make things. Drag two alike together to merge.</div>
+      <div class="tools"><button class="tool" id="bagB" aria-label="Storage chest"><svg viewBox="0 0 40 40"><use href="#i-bag"/></svg><span id="bagN">0/4</span></button><button class="tool" id="fireB" aria-label="Hearth fire"><span class="fmeter"><i id="fireM"></i></span><svg viewBox="0 0 40 40"><use href="#i-fire"/></svg><span>Burn</span></button></div></div>
   </div>
   <div class="note">Preview · sample orders</div>
 </div>
 <div id="toast"></div>
+<style>
+.it .gl{position:absolute;left:4%;top:2%;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#7b3fc4;border:2px solid #fff;color:#fff;font:400 11px/14px "Lilita One";text-align:center}
+.it.gen{filter:drop-shadow(0 0 4px #fff8)}
+.it.g2 .gl{background:#2f86e6}.it.g3 .gl{background:#e08a12}
+.it.g3::before{content:"";position:absolute;inset:6%;border-radius:50%;background:radial-gradient(#ffe9a0aa,#ffe9a000 70%)}
+.ghost{position:fixed;z-index:60;pointer-events:none;transform:translate(-50%,-60%) scale(1.15);filter:drop-shadow(0 8px 6px #0004);display:grid;place-items:center}
+.ghost img{width:88%;height:88%;object-fit:contain}.ghost .gl{position:absolute;left:4%;top:2%;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#7b3fc4;border:2px solid #fff;color:#fff;font:400 11px/14px "Lilita One"}
+#info .tools{display:flex;gap:6px;flex:none}
+.tool{position:relative;width:52px;height:56px;border-radius:14px;background:#fff;border:2px solid #ead2a8;box-shadow:0 3px 0 #0002;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px;font:800 11px Nunito;color:#8a5a2b;transition:transform .15s}
+.tool svg{width:32px;height:32px}
+.dragging .tool{border-color:#3e9cf2;background:#eef7ff}
+.tool.hot{transform:scale(1.15);border-color:#ffaa1d;background:#fff4d0}
+.fmeter{position:absolute;left:4px;bottom:5px;top:5px;width:5px;border-radius:3px;background:#0001;overflow:hidden;display:flex;align-items:flex-end}
+.fmeter i{display:block;width:100%;background:#ff8a1e}
+#giftB{position:absolute;right:-8px;top:-14px;width:54px;height:54px;border-radius:16px;background:#fff;border:3px solid #fff;box-shadow:0 4px 0 #0003;display:grid;place-items:center;animation:hop 1.6s infinite;z-index:3}
+#giftB svg{width:40px;height:40px}
+#giftB span{position:absolute;right:-6px;top:-6px;min-width:22px;height:22px;border-radius:11px;background:#e8533f;color:#fff;border:2px solid #fff;font:900 12px/18px Nunito}
+#modal{position:absolute;inset:0;z-index:75;background:#0005;display:none;align-items:center;justify-content:center;padding:20px}
+#modal.on{display:flex}
+#modal .card{width:100%;max-width:380px;background:var(--cream);border:4px solid #fff;border-radius:24px;padding:16px;text-align:center;box-shadow:0 10px 30px #0004;position:relative}
+#modal h2{margin:0 0 8px;font-size:24px}
+#modal p{margin:0 0 12px;font-size:15px}
+#modal .sm{font-size:13px;color:#9a6a3a}
+#modal .mx{position:absolute;right:-8px;top:-8px;width:36px;height:36px;border-radius:50%;background:#e8533f;border:3px solid #fff;color:#fff;font:900 18px Nunito}
+.bi{width:24px;height:24px;vertical-align:-6px;margin:0 2px}
+.slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 12px}
+.slot{position:relative;aspect-ratio:1;border-radius:12px;background:#f6e4c4;display:grid;place-items:center;padding:0}
+.slot img{width:84%;height:84%;object-fit:contain}
+.slot .gl{position:absolute;left:2px;top:2px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:#7b3fc4;border:2px solid #fff;color:#fff;font:400 10px/12px "Lilita One"}
+.fm{height:16px;border-radius:9px;background:#0001;overflow:hidden;margin:0 0 6px}.fm i{display:block;height:100%;background:#ff8a1e}
+.rewards{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:0 0 10px;font-size:13px;align-items:center}
+.gift{display:inline-flex;align-items:center;gap:4px;background:#fff;border-radius:12px;padding:3px 8px 3px 4px;font-size:13px}
+.gift img,.gift svg{width:28px;height:28px;object-fit:contain}
+.land #info{flex-wrap:wrap;align-items:flex-start}.land #info .ic{display:none}.land #info .tx{flex:1 1 150px}.land #info .ch{flex-wrap:nowrap;overflow-x:auto}.land #info .tools{width:100%;justify-content:flex-end}.land .tool{width:auto;height:44px;flex-direction:row;gap:4px;padding:0 10px}.land .tool svg{width:28px;height:28px}.land .fmeter{left:3px}
+</style>
+<div id="modal"><div class="card"><button class="mx" aria-label="Close">✕</button><div id="mBody"></div></div></div>
 <style>
 #ver{position:absolute;z-index:21;right:calc(var(--sar) + 12px);top:calc(var(--sat) + 62px);font-size:11px;color:#24557a;opacity:.7;pointer-events:none}
 #board.on~#ver{display:none}
@@ -212,7 +252,7 @@ button{font:inherit;border:0;cursor:pointer;color:inherit}
 <div id="upd">Updating to the new version…</div>
 
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
-<script src="icons.js?v=16d8360e8c"></script>
-<script type="module" src="app.js?v=16d8360e8c"></script>
+<script src="icons.js?v=85cec7074a"></script>
+<script type="module" src="app.js?v=85cec7074a"></script>
 </body>
 </html>
