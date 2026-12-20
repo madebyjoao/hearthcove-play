@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Hearthcove</title>
+<meta name="claude:search" content="Hearthcove, a cozy fantasy merge game about rebuilding a storm-wrecked harbour town. Tap generators to make items, drag two alike together to merge them, serve villagers' orders for coins, then spend the coins restoring buildings on a 3D hex island. Bright painted look in the style of merge-2 town builders.">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hearthcove">
+<meta name="theme-color" content="#5fb8f5">
+<style>
+@font-face{font-family:"Lilita One";src:url(fonts/lilita.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Nunito;font-weight:700;src:url(fonts/nunito-700.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Nunito;font-weight:800;src:url(fonts/nunito-800.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Nunito;font-weight:900;src:url(fonts/nunito-900.woff2) format("woff2");font-display:swap}
+:root{color-scheme:light;--ink:#5a3412;--cream:#fff4dc;--edge:#8a5a2b;--sand:#f1c27a;--blue:#3e9cf2;--gold:#ffbf2e;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#8fd3ff}
+body{font:800 15px/1.3 Nunito,system-ui,sans-serif;color:var(--ink);position:fixed;inset:0}
+.tt{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;color:#fff;letter-spacing:.3px;text-shadow:0 2px 0 #6b3d14,1px 1px 0 #6b3d14,-1px 1px 0 #6b3d14,1px -1px 0 #6b3d14,-1px -1px 0 #6b3d14}
+button{font:inherit;border:0;cursor:pointer;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#sky{position:absolute;inset:0;background:linear-gradient(#5fb8f5 0%,#9fdcff 42%,#d9f3ff 70%,#bfe8ff 100%)}
+#town{position:absolute;inset:0;touch-action:none}
+#town canvas{display:block;width:100%;height:100%}
+#loading{position:absolute;inset:0;display:grid;place-items:center;z-index:50;background:linear-gradient(#5fb8f5,#bfe8ff)}
+#loading .box{text-align:center}
+#loading h1{font-size:44px;margin:0 0 6px;line-height:1.05}
+#loading .bar{width:220px;height:16px;border-radius:10px;background:#fff6;border:3px solid #fff;overflow:hidden;margin:12px auto}
+#loading .bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+#loading p{margin:0;color:#24557a}
+</style>
+<div id="sky"></div>
+<div id="town"></div>
+<div id="loading"><div class="box"><h1 class="tt">Hearthcove</h1><p>Rebuild the harbour town</p><div class="bar"><i id="lbar"></i></div><p id="lmsg">Loading the island…</p></div></div>
+
+<style>
+#hud{position:absolute;left:0;right:0;top:0;z-index:30;padding:calc(var(--sat) + 8px) calc(var(--sar) + 10px) 0 calc(var(--sal) + 10px);display:flex;align-items:center;gap:8px;pointer-events:none}
+#hud>*{pointer-events:auto}
+.ava{position:relative;width:50px;height:50px;border-radius:14px;background:linear-gradient(#ffd4f2,#e08fd8);border:3px solid #fff;box-shadow:0 3px 0 #0002;flex:none;overflow:hidden}
+.ava img{width:118%;margin:-4px 0 0 -9%}
+.lvl{position:absolute;left:-6px;bottom:-6px;width:26px;height:26px;border-radius:50%;background:#2f7fd8;border:2px solid #fff;display:grid;place-items:center;font-size:14px;z-index:2}
+.avaw{position:relative;flex:none}
+.pill{flex:1;display:flex;align-items:center;height:34px;border-radius:18px;background:var(--cream);border:2px solid #d9a868;box-shadow:inset 0 -3px 0 #ecd2a6,0 2px 0 #0002;position:relative;padding:0 10px 0 30px;justify-content:flex-end;font-family:"Lilita One";font-size:18px;color:var(--ink);max-width:150px}
+.pill svg{position:absolute;left:-8px;top:50%;transform:translateY(-50%);width:38px;height:38px;filter:drop-shadow(0 2px 0 #0003)}
+.pill .sub{position:absolute;left:50%;transform:translateX(-30%);bottom:-17px;font:800 11px Nunito;background:#5a5a6e;color:#fff;border-radius:8px;padding:0 6px;white-space:nowrap}
+.pill .plus{position:absolute;left:12px;bottom:-5px;width:16px;height:16px;border-radius:50%;background:#45b84a;border:2px solid #fff;color:#fff;font:900 12px/11px Nunito;text-align:center}
+.pill.bump{animation:bump .35s}
+@keyframes bump{40%{transform:scale(1.12)}}
+</style>
+<div id="hud">
+  <div class="avaw"><div class="ava" id="ava"></div><div class="lvl tt" id="lvl">3</div></div>
+  <div class="pill" id="pE"><svg viewBox="0 0 40 40"><use href="#i-bolt"/></svg><span id="vE">60</span><span class="sub" id="eT">0:30</span></div>
+  <div class="pill" id="pC"><svg viewBox="0 0 40 40"><use href="#i-coin"/></svg><span id="vC">0</span></div>
+  <div class="pill" id="pG"><svg viewBox="0 0 40 40"><use href="#i-gem"/></svg><span id="vG">0</span></div>
+</div>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="gB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff27a"/><stop offset=".55" stop-color="#ffc21f"/><stop offset="1" stop-color="#ff9a0a"/></linearGradient>
+    <linearGradient id="gC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe680"/><stop offset="1" stop-color="#f0a417"/></linearGradient>
+    <linearGradient id="gG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6b8ff"/><stop offset=".5" stop-color="#b44ee6"/><stop offset="1" stop-color="#7a22b8"/></linearGradient>
+    <symbol id="i-bolt" viewBox="0 0 40 40"><path d="M23 2 7 23h11l-3 15 18-22H21z" fill="url(#gB)" stroke="#b9620a" stroke-width="2.5" stroke-linejoin="round"/><path d="M20 7 11 20h6" fill="none" stroke="#fffbd0" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="url(#gC)" stroke="#b26c0c" stroke-width="2.5"/><circle cx="20" cy="20" r="11" fill="none" stroke="#c98612" stroke-width="2"/><path d="M14 22c0-6 6-9 6-13 0 4 6 7 6 13a6 6 0 0 1-12 0z" fill="#fff3b8" stroke="#c98612" stroke-width="1.6"/></symbol>
+    <symbol id="i-gem" viewBox="0 0 40 40"><path d="M8 15 14 7h12l6 8-12 17z" fill="url(#gG)" stroke="#5b1590" stroke-width="2.3" stroke-linejoin="round"/><path d="M8 15h24M14 7l2 8 4 17M26 7l-2 8-4 17" fill="none" stroke="#f3d4ff" stroke-width="1.3" opacity=".8"/></symbol>
+    <symbol id="i-hammer" viewBox="0 0 40 40"><rect x="17" y="14" width="6" height="22" rx="2" transform="rotate(-35 20 25)" fill="#c27a3a" stroke="#6b3d14" stroke-width="2"/><rect x="8" y="5" width="20" height="10" rx="3" transform="rotate(-35 18 10)" fill="#9aa6b8" stroke="#4a5262" stroke-width="2"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 40 40"><path d="M13 18v-5a7 7 0 0 1 14 0v5" fill="none" stroke="#6d6d78" stroke-width="4"/><rect x="9" y="17" width="22" height="18" rx="4" fill="#c8c8d2" stroke="#5a5a66" stroke-width="2.5"/><circle cx="20" cy="25" r="3" fill="#5a5a66"/></symbol>
+    <symbol id="i-play" viewBox="0 0 40 40"><path d="M10 6 34 20 10 34z" fill="#fff" stroke="#1f5fa8" stroke-width="2.5" stroke-linejoin="round"/></symbol>
+    <symbol id="i-map" viewBox="0 0 40 40"><path d="M5 9l9-3 12 4 9-3v25l-9 3-12-4-9 3z" fill="#fff" stroke="#1f5fa8" stroke-width="2.4" stroke-linejoin="round"/><path d="M14 6v25M26 10v25" stroke="#1f5fa8" stroke-width="2"/></symbol>
+    <symbol id="i-star" viewBox="0 0 40 40"><path d="M20 3l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z" fill="url(#gB)" stroke="#b9620a" stroke-width="2.2" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<style>
+#marks{position:absolute;inset:0;pointer-events:none;z-index:10}
+.mk{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;display:flex;flex-direction:column;align-items:center;transition:opacity .2s}
+.mk .b{width:36px;height:36px;border-radius:12px;background:var(--cream);border:3px solid #fff;box-shadow:0 3px 0 #0003;display:grid;place-items:center;position:relative}
+.mk .b::after{content:"";position:absolute;bottom:-9px;left:50%;margin-left:-7px;border:7px solid transparent;border-top-color:#fff;border-bottom:0}
+.mk .b svg{width:24px;height:24px}.mk.cost .b{background:#fff4dc}
+.mk.task .b{background:linear-gradient(#ffe48a,#ffbf2e);animation:hop 1.6s infinite}
+.mk.lock .b{background:#efe7dc}
+.mk .n{margin-top:10px;font:800 11px Nunito;background:#fffc;border-radius:8px;padding:1px 6px;white-space:nowrap}
+@keyframes hop{0%,70%,100%{transform:translateY(0)}80%{transform:translateY(-6px)}90%{transform:translateY(0)}}
+#tchip{position:absolute;z-index:20;left:calc(var(--sal) + 12px);top:calc(var(--sat) + 72px);display:flex;flex-direction:column;gap:8px}
+.chip{background:#fffc;border:2px solid #fff;border-radius:14px;padding:6px 10px;font-size:13px;box-shadow:0 2px 0 #0002}
+.chip b{font-family:"Lilita One";font-weight:400;font-size:16px}
+.big{position:absolute;z-index:20;width:74px;height:74px;border-radius:22px;background:linear-gradient(#7cc4ff,#2f86e6);border:4px solid #fff;box-shadow:0 5px 0 #1f5fa8,0 8px 14px #0003;display:grid;place-items:center}
+.big svg{width:40px;height:40px}
+.big:active{transform:translateY(3px);box-shadow:0 2px 0 #1f5fa8}
+#goBoard{right:calc(var(--sar) + 16px);bottom:calc(var(--sab) + 18px)}
+#goBoard .lab,#goTown .lab{position:absolute;bottom:-8px;font-size:13px}
+#restoreAll{position:absolute;z-index:20;left:calc(var(--sal) + 14px);bottom:calc(var(--sab) + 24px);padding:10px 14px;border-radius:16px;background:#fff;border:3px solid #fff;box-shadow:0 4px 0 #0003;font-size:14px}
+#restoreAll:active{transform:translateY(2px)}
+</style>
+<div id="marks"></div>
+<div id="tchip"></div>
+<button class="big" id="goBoard" aria-label="Play the board"><svg viewBox="0 0 40 40"><use href="#i-play"/></svg><span class="lab tt">Play</span></button>
+<button id="restoreAll">See it restored</button>
+
+<style>
+#sheet{position:absolute;z-index:40;left:0;right:0;bottom:0;padding:0 12px calc(var(--sab) + 12px);transform:translateY(110%);transition:transform .28s cubic-bezier(.2,1.3,.4,1)}
+#sheet.on{transform:none}
+#sheet .card{max-width:440px;margin:0 auto;background:var(--cream);border:4px solid #fff;border-radius:24px;box-shadow:0 10px 30px #0004;overflow:hidden}
+#sheet .rib{background:linear-gradient(#c56ad6,#9a3cb6);padding:10px 14px;text-align:center;position:relative}
+#sheet .rib h2{margin:0;font-size:22px;line-height:1.05}
+#sheet .rib small{display:block;font-size:14px;margin-top:2px}
+#sheet .x{position:absolute;right:8px;top:8px;width:34px;height:34px;border-radius:50%;background:#e8533f;border:3px solid #fff;color:#fff;font:900 18px Nunito}
+#sheet .body{padding:12px 16px 16px;text-align:center}
+#sheet .body p{margin:0 0 10px;font-size:15px}
+.steps{display:flex;gap:6px;justify-content:center;margin:0 0 12px}
+.steps i{width:34px;height:10px;border-radius:6px;background:#e5cfa9}
+.steps i.on{background:#ffb52e}
+.cost{display:inline-flex;align-items:center;gap:4px;background:#fff;border-radius:14px;padding:4px 12px 4px 6px;font-family:"Lilita One";font-size:22px;margin-bottom:12px}
+.cost svg{width:30px;height:30px}
+.btn{display:block;width:100%;padding:13px;border-radius:18px;background:linear-gradient(#ffd75a,#ffaa1d);border:3px solid #fff;box-shadow:0 4px 0 #c47a0c;font-size:20px}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #c47a0c}
+.btn.off{background:#d8d2c8;box-shadow:0 4px 0 #a9a196}
+.btn.blue{background:linear-gradient(#7cc4ff,#2f86e6);box-shadow:0 4px 0 #1f5fa8;margin-top:8px}
+</style>
+<div id="sheet"><div class="card"><div class="rib"><h2 class="tt" id="shT">Inn</h2><small class="tt" id="shL">Level 0/3</small><button class="x" id="shX" aria-label="Close">✕</button></div><div class="body" id="shB"></div></div></div>
+
+<style>
+#board{position:absolute;inset:0;z-index:25;display:none;background:linear-gradient(#5fb8f5 0%,#a6ddff 22%,#f6dcaa 23.5%,#eec58b 100%)}
+#board.on{display:block}
+#bwrap{position:absolute;left:0;right:0;top:calc(var(--sat) + 62px);bottom:calc(var(--sab) + 0px);display:flex;flex-direction:column;align-items:center;padding:0 calc(var(--sar) + 8px) 0 calc(var(--sal) + 8px);gap:8px}
+#orders{width:100%;max-width:560px;display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px 2px 4px;flex:none;scrollbar-width:none}
+#orders::-webkit-scrollbar{display:none}
+.ord{flex:0 0 auto;min-width:150px;scroll-snap-align:start;background:var(--cream);border:3px solid #fff;border-radius:18px;box-shadow:0 3px 0 #0002;padding:6px 8px 8px 50px;position:relative;transition:transform .2s,opacity .3s}
+.ord .pt{position:absolute;left:-4px;top:-10px;width:54px;height:54px;border-radius:50%;background:linear-gradient(#bfe7ff,#7cc0ef);border:3px solid #fff;overflow:hidden;box-shadow:0 2px 0 #0002}
+.ord .pt img{width:130%;margin:-6px 0 0 -15%}
+.ord .nm{font-size:12px;color:#9a6a3a;margin-bottom:2px}
+.ord .wants{display:flex;gap:4px}
+.ord .w{width:46px;height:46px;border-radius:12px;background:#f6e4c4;position:relative;display:grid;place-items:center}
+.ord .w img{width:40px;height:40px;object-fit:contain}
+.ord .w.ok{background:#dff3c8}
+.ord .w.ok::after{content:"";position:absolute;right:-4px;bottom:-4px;width:20px;height:20px;border-radius:50%;background:#3b9b3f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10l3 3 7-7' fill='none' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") center/16px no-repeat;border:2px solid #fff}
+.ord .rw{display:flex;gap:6px;align-items:center;margin-top:5px;font-family:"Lilita One";font-size:14px}
+.ord .rw svg{width:18px;height:18px;vertical-align:-4px}
+.ord .serve{margin-top:6px;width:100%;padding:6px;border-radius:12px;background:linear-gradient(#ffd75a,#ffaa1d);border:2px solid #fff;box-shadow:0 3px 0 #c47a0c;font-size:16px;display:none}
+.ord.ready{transform:translateY(-3px)}
+.ord.ready .serve{display:block}
+.ord.ready .rw{display:none}
+.ord.out{opacity:0;transform:translateY(-30px) scale(.8)}
+#gridbox{position:relative;flex:none}
+#grid{position:relative;border-radius:18px;background:#d99a52;padding:6px;box-shadow:0 0 0 4px #fff6,0 6px 0 #b77a3a,0 10px 24px #0003;touch-action:none}
+.cell{position:absolute;border-radius:10px}
+.cell.a{background:#f7d49b}.cell.b{background:#f0c785}
+.cell.hl{box-shadow:inset 0 0 0 3px #fff}
+.cell.sel{box-shadow:inset 0 0 0 3px #3e9cf2;background:#cfe8ff}
+.it{position:absolute;display:grid;place-items:center;pointer-events:none;transition:left .18s,top .18s}
+.it img{width:88%;height:88%;object-fit:contain;filter:drop-shadow(0 2px 1px #7a4a1a66)}
+.it.gen::after{content:"";position:absolute;right:2%;bottom:2%;width:34%;height:34%;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M23 2 7 23h11l-3 15 18-22H21z' fill='%23c86bff' stroke='white' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
+.it.seal img{filter:saturate(.3) brightness(1.1) opacity(.55)}
+.it.seal::before{content:"";position:absolute;inset:6%;border-radius:12px;background:radial-gradient(circle at 30% 25%,#fff9,#cde9ff88 45%,#9bd0ff66);border:2px solid #fffa}
+.it.pop{animation:pop .35s cubic-bezier(.3,1.8,.5,1)}
+@keyframes pop{0%{transform:scale(.3)}100%{transform:scale(1)}}
+.it.shake{animation:shake .3s}
+@keyframes shake{25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
+.it.want::before{content:"";position:absolute;inset:8%;border-radius:50%;background:radial-gradient(#fff8 0,#fff0 70%)}
+.ghost{position:fixed;z-index:60;pointer-events:none;transform:translate(-50%,-60%) scale(1.15);filter:drop-shadow(0 8px 6px #0004)}
+.fx{position:fixed;z-index:61;pointer-events:none}
+.burst{border-radius:50%;border:4px solid #fff;animation:burst .45s ease-out forwards}
+@keyframes burst{0%{transform:translate(-50%,-50%) scale(.2);opacity:1}100%{transform:translate(-50%,-50%) scale(1.6);opacity:0}}
+.spark{width:10px;height:10px;background:#fff6b0;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:spark .6s ease-out forwards}
+@keyframes spark{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
+.fly{transition:left .6s cubic-bezier(.5,-.3,.7,1),top .6s cubic-bezier(.5,-.3,.7,1),transform .6s;width:40px;height:40px;transform:translate(-50%,-50%)}
+#info{width:100%;max-width:560px;flex:none;background:var(--cream);border:3px solid #fff;border-radius:18px;padding:8px 10px;display:flex;gap:10px;align-items:center;min-height:62px;box-shadow:0 3px 0 #0002}
+#info .ic{width:44px;height:44px;flex:none}
+#info .tx{flex:1;font-size:13px;line-height:1.25}
+#info .tx b{display:block;font-family:"Lilita One";font-weight:400;font-size:17px}
+#info .ch{display:flex;gap:2px;margin-top:3px;flex-wrap:wrap}
+#info .ch img,#info .ch span{width:24px;height:24px;object-fit:contain;border-radius:6px;background:#f6e4c4;display:grid;place-items:center;font-size:12px;color:#b89466}
+#info .ch img.cur{background:#ffd75a}
+#goTown{position:relative;width:62px;height:62px;flex:none;border-radius:18px}
+#goTown svg{width:34px;height:34px}
+#toast{position:absolute;z-index:70;left:50%;top:38%;transform:translate(-50%,-50%) scale(.6);opacity:0;pointer-events:none;text-align:center;transition:all .25s cubic-bezier(.3,1.6,.5,1)}
+#toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#toast .t{font-size:30px;line-height:1.05}
+#toast img{width:96px;height:96px;object-fit:contain;filter:drop-shadow(0 6px 6px #0004)}
+#toast .s{font-size:16px}
+.land #bwrap{display:grid;grid-template-columns:minmax(0,270px) auto;justify-content:center;grid-template-rows:minmax(0,1fr) auto;align-items:start;justify-items:center;column-gap:12px}
+.land #orders{grid-column:1;grid-row:1;flex-direction:column;overflow-y:auto;overflow-x:hidden;max-height:100%;max-width:260px;padding:14px 4px 4px 8px;scroll-snap-type:y mandatory}
+.land #info{grid-column:1;grid-row:2;max-width:270px;margin-bottom:8px;min-height:0}.land #goTown{width:50px;height:50px}.land #info .tx{font-size:12px}
+.land #gridbox{grid-column:2;grid-row:1/3}
+.note{position:absolute;z-index:26;right:calc(var(--sar) + 10px);bottom:calc(var(--sab) + 4px);font-size:11px;color:#9a6a3a;opacity:.8;pointer-events:none}
+</style>
+<div id="board">
+  <div id="bwrap">
+    <div id="orders"></div>
+    <div id="gridbox"><div id="grid"></div></div>
+    <div id="info"><button class="big" id="goTown" aria-label="Back to town"><svg viewBox="0 0 40 40"><use href="#i-map"/></svg></button><img class="ic" id="infIc" alt="" style="visibility:hidden"><div class="tx" id="infTx"><b>Welcome to Hearthcove</b>Tap a glowing generator to make items. Drag two alike together to merge.</div></div>
+  </div>
+  <div class="note">Preview · sample orders</div>
+</div>
+<div id="toast"></div>
+<style>
+#ver{position:absolute;z-index:21;right:calc(var(--sar) + 12px);top:calc(var(--sat) + 62px);font-size:11px;color:#24557a;opacity:.7;pointer-events:none}
+#board.on~#ver{display:none}
+#upd{position:absolute;z-index:80;left:50%;top:calc(var(--sat) + 70px);transform:translate(-50%,-20px);opacity:0;transition:all .25s;background:#fff;border-radius:14px;padding:8px 14px;box-shadow:0 4px 0 #0003;pointer-events:none}
+#upd.on{opacity:1;transform:translate(-50%,0)}
+</style>
+<div id="ver"></div>
+<div id="upd">Updating to the new version…</div>
+
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
+<script src="icons.js?v=16d8360e8c"></script>
+<script type="module" src="app.js?v=16d8360e8c"></script>
+</body>
+</html>
