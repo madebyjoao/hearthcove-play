@@ -28,8 +28,29 @@ export const CH = {
     names: ['Coin', 'Coins', 'Coin pile', 'Coin heap', 'Gold bar', 'Gold bars', 'Treasure chest', 'Golden chest'], val: [5, 11, 24, 52, 110, 230, 480, 1000] },
   gem: { n: 'Gems', collect: 'gems', items: ['Gem_Small', 'Gem_Medium', 'Gem_Large', 'Gems_Pile_Small', 'Gems_Pile_Large', 'Gems_Sack', 'Gems_Chest'],
     names: ['Gem shard', 'Gem', 'Big gem', 'Gem pile', 'Gem heap', 'Gem sack', 'Gem chest'], val: [1, 2, 5, 11, 24, 50, 110] },
+  ember: { n: 'Ember dragon', dragon: 1, items: ['dr_ember_0', 'dr_ember_1', 'dr_ember_2', 'dr_ember_3', 'dr_ember_4', 'dr_ember_5'],
+    names: ['Ember egg', 'Cracked ember egg', 'Ember hatchling', 'Young ember', 'Ember dragon', 'Elder ember'] },
+  tide: { n: 'Tide dragon', dragon: 1, items: ['dr_tide_0', 'dr_tide_1', 'dr_tide_2', 'dr_tide_3', 'dr_tide_4', 'dr_tide_5'],
+    names: ['Tide egg', 'Cracked tide egg', 'Tide hatchling', 'Young tide', 'Tide dragon', 'Elder tide'] },
+  gold: { n: 'Gold dragon', dragon: 1, items: ['dr_gold_0', 'dr_gold_1', 'dr_gold_2', 'dr_gold_3', 'dr_gold_4', 'dr_gold_5'],
+    names: ['Gold egg', 'Cracked gold egg', 'Gold hatchling', 'Young gold', 'Gold dragon', 'Elder gold'] },
   bolt: { n: 'Energy', collect: 'energy', items: ['bolt1', 'bolt2', 'bolt3', 'bolt4'], names: ['Spark', 'Double spark', 'Storm jar', 'Thunder orb'], val: [2, 5, 12, 30] },
 };
+export const BREEDS = ['ember', 'tide', 'gold'];
+// Dragon helpers: power by stage (hatchling 1, young 2, dragon 4, elder 7)
+export const DRAGON_POWER = [0, 0, 1, 2, 4, 7];
+export const DRAGON = {
+  ember: { skill: 'Taps a generator for you', per: p => `${(0.5 * p).toFixed(1).replace('.0', '')} free taps a minute` },
+  tide: { skill: 'Extra energy refill', per: p => `+${(0.5 * p).toFixed(1).replace('.0', '')} energy a minute` },
+  gold: { skill: 'More coins from orders', per: p => `+${5 * p}% coins from orders` },
+};
+export const EGG_CHANCE = { 1: 0.01, 2: 0.03, 3: 0.05 };
+export const ORDER_EGG = 0.12;
+export const roostSlots = S => Math.min(3, S.plots.roost || 0);
+export const power = (S, b) => S.roost.filter(d => d.k === b).reduce((a, d) => a + DRAGON_POWER[d.t], 0);
+export const emberRate = S => 0.5 * power(S, 'ember') / 60;   // free taps per second
+export const tideRate = S => 0.5 * power(S, 'tide') / 60;     // energy per second
+export const goldMult = S => 1 + 0.05 * power(S, 'gold');
 export const ORDER_CHAINS = ['hearth', 'sea', 'forge', 'bake', 'lamp', 'cloth', 'wood', 'alch'];
 
 // Generators: three levels, made by merging two of the same level.
@@ -60,9 +81,10 @@ export const PLOTS = [
   { id: 'mill', m: 'b_lumbermill', q: -3, r: 2, n: 'Sawmill', d: 'Planks for every repair in town.', cost: [900, 1800, 4000], gen: 'wood' },
   { id: 'home3', m: 'b_home_A', q: 0, r: 2, n: 'Harbour Cottage', d: 'Empty since the storm. Gives energy and gems.', cost: [500, 1200, 2600] },
   { id: 'tower', m: 'b_tower_A', q: 3, r: -3, n: 'Stargazer Tower', d: "Mirel's tower. Something glows inside.", cost: [1500, 3000, 6000], gen: 'alch', need: 5 },
+  { id: 'roost', m: 'b_tower_B', q: 1, r: -2, n: 'Dragon Roost', d: 'Dragons nest here and help the town. Each level adds a nest.', cost: [600, 1800, 4000], dragon: 'ember', need: 3 },
   { id: 'keep', m: 'b_castle', q: 0, r: -3, n: 'Hearthcove Keep', d: 'The old keep on the hill. Its vault holds gems.', cost: [3000, 6000, 12000], gen: 'gem', need: 8 },
 ];
-export const plotGifts = (p, lv) => p.gen ? [{ g: p.gen, l: lv === 3 ? 2 : 1 }] : [{ k: 'bolt', t: Math.min(3, lv) }, { k: 'gem', t: lv }];
+export const plotGifts = (p, lv) => p.gen ? [{ g: p.gen, l: lv === 3 ? 2 : 1 }] : p.dragon ? [{ k: BREEDS[lv - 1], t: 1 }, { k: BREEDS[lv - 1], t: 1 }] : [{ k: 'bolt', t: Math.min(3, lv) }, { k: 'gem', t: lv }];
 export const PLOT_XP = 15;
 
 export const VIL = [
@@ -89,14 +111,19 @@ export function fresh(now = Date.now()) {
   return {
     v: SAVE_V, coins: 200, gems: 40, energy: ENERGY_MAX, eAt: now, fire: 0, xp: 0, lvl: 1,
     board: freshBoard(), store: [], slots: STORE_START, gifts: [], orders: [], oid: 0,
-    disc: { hearth: 1, coin: 1, bolt: 0 }, unl: { hearth: 1, coin: 1 },
+    disc: { hearth: 1, coin: 1, bolt: 0 }, unl: { hearth: 1, coin: 1 }, roost: [], trophy: {}, emberAcc: 0, tideAcc: 0, tideAt: now,
     plots: Object.fromEntries(PLOTS.map(p => [p.id, p.start || 0])),
   };
 }
 
 // v0.1 saves: keep coins, gems, level, xp and the town; new board, plus the generators the town has earned.
 export function migrate(s, now = Date.now()) {
-  if (s && s.v === SAVE_V) return s;
+  if (s && s.v === SAVE_V) {
+    // fields added in 0.3
+    s.roost ||= []; s.trophy ||= {}; s.emberAcc ||= 0; s.tideAcc ||= 0; s.tideAt ||= now;
+    for (const p of PLOTS) s.plots[p.id] ??= 0;
+    return s;
+  }
   const n = fresh(now);
   if (!s || !s.board) return n;
   n.coins = s.coins | 0; n.gems = s.gems | 0; n.lvl = Math.max(1, s.lvl | 0); n.xp = s.xp | 0;
@@ -108,6 +135,14 @@ export function migrate(s, now = Date.now()) {
   return n;
 }
 
+// tide dragons: extra energy over real time (also while away), never above the cap
+export function tideRegen(S, now) {
+  const dt = Math.max(0, (now - (S.tideAt || now)) / 1000); S.tideAt = now;
+  if (S.energy >= ENERGY_MAX) { S.tideAcc = 0; return 0; }
+  S.tideAcc += dt * tideRate(S);
+  const add = Math.min(Math.floor(S.tideAcc), ENERGY_MAX - S.energy); S.tideAcc -= Math.floor(S.tideAcc);
+  S.energy += add; return add;
+}
 export function regen(S, now) {
   if (S.energy >= ENERGY_MAX) { S.eAt = now; return 0; }
   const n = Math.floor((now - S.eAt) / REGEN_MS);
@@ -121,7 +156,8 @@ export const maxTier = k => CH[k].items.length - 1;
 export const itemValue = c => 2 ** c.t;
 
 // one generator tap (energy is checked by the caller)
-export function genDrop(c, rnd = Math.random) {
+export function genDrop(c, rnd = Math.random, S = null) {
+  if (S && S.plots.roost > 0 && rnd() < EGG_CHANCE[c.l || 1]) return { k: BREEDS[Math.floor(rnd() * 3)], t: 0 };
   let k = c.g;
   const boltP = c.g === 'coin' || c.g === 'gem' ? 0.22 : BOLT_CHANCE;
   if (rnd() < boltP) k = 'bolt';
@@ -159,7 +195,8 @@ export function newOrder(S, rnd = Math.random) {
     wants.push({ k, t: Math.min(t, top) });
   }
   const V = wants.reduce((a, w) => a + 2 ** w.t, 0);
-  return { id: S.oid, v: v.id, n: v.n, wants, coins: Math.round(V * 20 + 20), xp: Math.ceil(V / 2) + 2, e: Math.max(1, Math.round(V * 0.4)) };
+  const egg = S.plots.roost > 0 && rnd() < ORDER_EGG ? BREEDS[Math.floor(rnd() * 3)] : null;
+  return { id: S.oid, v: v.id, n: v.n, wants, egg, coins: Math.round(V * 20 + 20), xp: Math.ceil(V / 2) + 2, e: Math.max(1, Math.round(V * 0.4)) };
 }
 
 export function addXp(S, x) {
@@ -178,3 +215,8 @@ export function orderReady(o, h) {
   return o.wants.every(w => { const k = w.k + w.t; if (m[k] > 0) { m[k]--; return true; } return false; });
 }
 export const plotCost = (p, lv) => p.cost[lv];
+
+// collection book
+export const BOOK = ['hearth', 'sea', 'forge', 'bake', 'lamp', 'cloth', 'wood', 'alch', 'ember', 'tide', 'gold', 'coin', 'gem', 'bolt'];
+export const bookDone = (S, k) => (S.disc[k] ?? -1) >= maxTier(k);
+export const bookReward = k => 3 * CH[k].items.length;

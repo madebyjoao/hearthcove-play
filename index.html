@@ -79,6 +79,7 @@ button{font:inherit;border:0;cursor:pointer;color:inherit}
     <symbol id="i-fire" viewBox="0 0 40 40"><ellipse cx="20" cy="34" rx="15" ry="4" fill="#7a5a44"/><rect x="6" y="28" width="28" height="5" rx="2.5" fill="#9a5a2e" stroke="#5a3412" stroke-width="1.5" transform="rotate(-12 20 30)"/><rect x="6" y="28" width="28" height="5" rx="2.5" fill="#b06a36" stroke="#5a3412" stroke-width="1.5" transform="rotate(12 20 30)"/><path d="M20 4c3 6 10 9 10 17a10 10 0 0 1-20 0c0-5 3-7 4-11 1 3 2 4 4 5 0-4 0-7 2-11z" fill="#ff8a1e" stroke="#b9420a" stroke-width="2" stroke-linejoin="round"/><path d="M20 15c2 4 5 5 5 9a5 5 0 0 1-10 0c0-3 3-5 5-9z" fill="#ffe05a"/></symbol>
     <symbol id="i-bag" viewBox="0 0 40 40"><rect x="5" y="15" width="30" height="20" rx="4" fill="#b8723a" stroke="#5a3412" stroke-width="2.2"/><path d="M5 19c0-8 6-12 15-12s15 4 15 12z" fill="#d08a48" stroke="#5a3412" stroke-width="2.2" stroke-linejoin="round"/><rect x="5" y="17" width="30" height="4" fill="#9aa6b8" stroke="#4a5262" stroke-width="1.5"/><rect x="17" y="18" width="6" height="8" rx="1.5" fill="#ffd24a" stroke="#8a5a0a" stroke-width="1.5"/></symbol>
     <symbol id="i-gift" viewBox="0 0 40 40"><rect x="6" y="16" width="28" height="19" rx="3" fill="#5fb0ff" stroke="#1f5fa8" stroke-width="2.2"/><rect x="4" y="11" width="32" height="7" rx="2" fill="#7cc4ff" stroke="#1f5fa8" stroke-width="2.2"/><rect x="17" y="11" width="6" height="24" fill="#ffd24a" stroke="#8a5a0a" stroke-width="1.5"/><path d="M20 11c-3-7-10-7-9-2 1 3 6 2 9 2 3 0 8 1 9-2 1-5-6-5-9 2z" fill="#ffd24a" stroke="#8a5a0a" stroke-width="1.6"/></symbol>
+    <symbol id="i-book" viewBox="0 0 40 40"><path d="M6 8c5-2 10-2 14 1v25c-4-3-9-3-14-1z" fill="#c56ad6" stroke="#5a1f78" stroke-width="2.2" stroke-linejoin="round"/><path d="M34 8c-5-2-10-2-14 1v25c4-3 9-3 14-1z" fill="#9a3cb6" stroke="#5a1f78" stroke-width="2.2" stroke-linejoin="round"/><path d="M10 14c3-1 6-1 8 1M10 19c3-1 6-1 8 1" stroke="#f3d4ff" stroke-width="1.6" fill="none"/><path d="M27 12l1.5 3 3 .4-2.2 2 .6 3-2.9-1.6-2.9 1.6.6-3-2.2-2 3-.4z" fill="#ffd24a"/></symbol>
     <symbol id="i-star" viewBox="0 0 40 40"><path d="M20 3l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z" fill="url(#gB)" stroke="#b9620a" stroke-width="2.2" stroke-linejoin="round"/></symbol>
   </defs>
 </svg>
@@ -108,6 +109,7 @@ button{font:inherit;border:0;cursor:pointer;color:inherit}
 <div id="tchip"></div>
 <button class="big" id="goBoard" aria-label="Play the board"><svg viewBox="0 0 40 40"><use href="#i-play"/></svg><span class="lab tt">Play</span></button>
 <button id="restoreAll">Peek: restored town</button>
+<button class="roundb" id="bookT" aria-label="Collection book"><svg viewBox="0 0 40 40"><use href="#i-book"/></svg></button>
 
 <style>
 #sheet{position:absolute;z-index:40;left:0;right:0;bottom:0;padding:0 12px calc(var(--sab) + 12px);transform:translateY(110%);transition:transform .28s cubic-bezier(.2,1.3,.4,1)}
@@ -199,7 +201,7 @@ button{font:inherit;border:0;cursor:pointer;color:inherit}
 <div id="board">
   <div id="bwrap">
     <div id="orders"></div>
-    <div id="gridbox"><div id="grid"></div><button id="giftB" style="display:none" aria-label="Gifts from town"><svg viewBox="0 0 40 40"><use href="#i-gift"/></svg><span id="giftN">1</span></button></div>
+    <div id="gridbox"><div id="grid"></div><button class="roundb" id="bookB" aria-label="Collection book"><svg viewBox="0 0 40 40"><use href="#i-book"/></svg></button><button id="giftB" style="display:none" aria-label="Gifts from town"><svg viewBox="0 0 40 40"><use href="#i-gift"/></svg><span id="giftN">1</span></button></div>
     <div id="info"><button class="big" id="goTown" aria-label="Back to town"><svg viewBox="0 0 40 40"><use href="#i-map"/></svg></button><img class="ic" id="infIc" alt="" style="visibility:hidden"><div class="tx" id="infTx"><b>Welcome to Hearthcove</b>Tap a generator (the items with a level badge) to make things. Drag two alike together to merge.</div>
       <div class="tools"><button class="tool" id="bagB" aria-label="Storage chest"><svg viewBox="0 0 40 40"><use href="#i-bag"/></svg><span id="bagN">0/4</span></button><button class="tool" id="fireB" aria-label="Hearth fire"><span class="fmeter"><i id="fireM"></i></span><svg viewBox="0 0 40 40"><use href="#i-fire"/></svg><span>Burn</span></button></div></div>
   </div>
@@ -241,6 +243,28 @@ button{font:inherit;border:0;cursor:pointer;color:inherit}
 .gift img,.gift svg{width:28px;height:28px;object-fit:contain}
 .land #info{flex-wrap:wrap;align-items:flex-start}.land #info .ic{display:none}.land #info .tx{flex:1 1 150px}.land #info .ch{flex-wrap:nowrap;overflow-x:auto}.land #info .tools{width:100%;justify-content:flex-end}.land .tool{width:auto;height:44px;flex-direction:row;gap:4px;padding:0 10px}.land .tool svg{width:28px;height:28px}.land .fmeter{left:3px}
 </style>
+<style>
+.roundb{position:absolute;z-index:20;width:50px;height:50px;border-radius:16px;background:#fff;border:3px solid #fff;box-shadow:0 4px 0 #0003;display:grid;place-items:center;padding:0}
+.roundb svg{width:36px;height:36px}
+.roundb.dot::after{content:"";position:absolute;right:-4px;top:-4px;width:16px;height:16px;border-radius:50%;background:#e8533f;border:2px solid #fff}
+#bookT{left:calc(var(--sal) + 14px);top:calc(var(--sat) + 120px)}
+#bookB{left:-8px;top:-14px;z-index:3}
+.send{display:block;margin:4px 0 2px;padding:5px 12px;border-radius:12px;background:linear-gradient(#ffd75a,#ffaa1d);border:2px solid #fff;box-shadow:0 3px 0 #c47a0c;font-size:15px}
+.ord .rw img{width:22px;height:22px;vertical-align:-6px;object-fit:contain}
+.slots.s3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.nests{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 12px}
+.nest{background:#fff;border-radius:14px;padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;min-height:96px;justify-content:center}
+.nest img{width:48px;height:48px;object-fit:contain}.nest b{font-size:12px;line-height:1.1}.nest.off{background:#efe7dc;color:#9a8a7a}.nest.off svg{width:24px;height:24px}
+.nest .tb{margin-top:2px;padding:2px 8px;border-radius:9px;background:#f6e4c4;font-size:11px;font-weight:800}
+.book{max-height:58vh;overflow-y:auto;text-align:left;display:flex;flex-direction:column;gap:8px;margin:0 -4px;padding:0 4px}
+.bk{background:#fff;border-radius:14px;padding:6px 8px}
+.bk.won{background:#fff6d6}
+.bh{display:flex;align-items:center;gap:8px;margin-bottom:4px}.bh b{font-family:"Lilita One";font-weight:400;font-size:16px}.bh span{font-size:12px;color:#9a6a3a;flex:1}
+.bh .claim{padding:4px 10px;border-radius:10px;background:linear-gradient(#ffd75a,#ffaa1d);border:2px solid #fff;box-shadow:0 2px 0 #c47a0c;font-size:14px}
+.bh .tro{width:26px;height:26px}
+.bc{display:flex;flex-wrap:wrap;gap:3px}
+.bc img,.bc span{width:32px;height:32px;object-fit:contain;border-radius:8px;background:#f6e4c4;display:grid;place-items:center;font-size:13px;color:#b89466}
+</style>
 <div id="modal"><div class="card"><button class="mx" aria-label="Close">✕</button><div id="mBody"></div></div></div>
 <style>
 #ver{position:absolute;z-index:21;right:calc(var(--sar) + 12px);top:calc(var(--sat) + 62px);font-size:11px;color:#24557a;opacity:.7;pointer-events:none}
@@ -252,7 +276,7 @@ button{font:inherit;border:0;cursor:pointer;color:inherit}
 <div id="upd">Updating to the new version…</div>
 
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
-<script src="icons.js?v=85cec7074a"></script>
-<script type="module" src="app.js?v=85cec7074a"></script>
+<script src="icons.js?v=fc1050556a"></script>
+<script type="module" src="app.js?v=fc1050556a"></script>
 </body>
 </html>
