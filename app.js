@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import * as R from './rules.js?v=2043e1a49f';
+import * as R from './rules.js?v=6c3687af1f';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;
-const VERSION='0.3.3';
+const VERSION='0.3.4';
 const SAVE='hearthcove-preview-v1'; // keep this key: saves must survive updates
 $('ver').textContent='v'+VERSION;
 const {CH,GEN,PLOTS,COLS,ROWS}=R;

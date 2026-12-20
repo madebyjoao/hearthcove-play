@@ -24,7 +24,7 @@ export const CH = {
     names: ['Log', 'Log pile', 'Plank', 'Plank bundle', 'Lumber stack', 'Crate', 'Barrel', 'Chair', 'Table', 'Dresser'] },
   alch: { n: 'Alchemy', items: ['bottle_C_green', 'bottle_B_green', 'bottle_A_green', 'bottle_A_labeled_green', 'spellbook_closed', 'spellbook_open', 'wand_A', 'staff_C', 'staff_D', 'wand_B'],
     names: ['Vial', 'Flask', 'Potion', 'Elixir', 'Old tome', 'Open tome', 'Crystal wand', 'Sage staff', 'Sun staff', 'Orb of the tides'] },
-  coin: { n: 'Coins', collect: 'coins', items: ['coin', 'coin_stack_small', 'coin_stack_medium', 'coin_stack_large', 'Gold_Bar', 'Gold_Bars_Stack_Small', 'chest', 'chest_gold'],
+  coin: { n: 'Coins', collect: 'coins', items: ['coins_0', 'coins_1', 'coins_2', 'coins_3', 'Gold_Bar', 'Gold_Bars_Stack_Small', 'chest', 'chest_coins'],
     names: ['Coin', 'Coins', 'Coin pile', 'Coin heap', 'Gold bar', 'Gold bars', 'Treasure chest', 'Golden chest'], val: [5, 11, 24, 52, 110, 230, 480, 1000] },
   gem: { n: 'Gems', collect: 'gems', items: ['Gem_Small', 'Gem_Medium', 'Gem_Large', 'Gems_Pile_Small', 'Gems_Pile_Large', 'Gems_Sack', 'Gems_Chest'],
     names: ['Gem shard', 'Gem', 'Big gem', 'Gem pile', 'Gem heap', 'Gem sack', 'Gem chest'], val: [1, 2, 5, 11, 24, 50, 110] },
