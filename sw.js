@@ -1,5 +1,5 @@
-// Hearthcove 0.3.0
-const C='hearthcove-fc1050556a',PRE=["./","index.html","app.js?v=fc1050556a","rules.js?v=fc1050556a","icons.js?v=fc1050556a","manifest.json","icon-180.png","icon-512.png","assets/town.glb","assets/extra.glb","lib/three.module.min.js","lib/three.core.min.js","lib/addons/loaders/GLTFLoader.js","lib/addons/utils/BufferGeometryUtils.js","fonts/lilita.woff2","fonts/nunito-700.woff2","fonts/nunito-800.woff2","fonts/nunito-900.woff2"];
+// Hearthcove 0.3.1
+const C='hearthcove-24115a3e26',PRE=["./","index.html","app.js?v=24115a3e26","rules.js?v=24115a3e26","icons.js?v=24115a3e26","manifest.json","icon-180.png","icon-512.png","assets/town.glb","assets/extra.glb","lib/three.module.min.js","lib/three.core.min.js","lib/addons/loaders/GLTFLoader.js","lib/addons/utils/BufferGeometryUtils.js","fonts/lilita.woff2","fonts/nunito-700.woff2","fonts/nunito-800.woff2","fonts/nunito-900.woff2"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(PRE)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{

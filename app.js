@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import * as R from './rules.js?v=fc1050556a';
+import * as R from './rules.js?v=24115a3e26';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;
-const VERSION='0.3.0';
+const VERSION='0.3.1';
 const SAVE='hearthcove-preview-v1'; // keep this key: saves must survive updates
 $('ver').textContent='v'+VERSION;
 const {CH,GEN,PLOTS,COLS,ROWS}=R;
@@ -132,8 +132,9 @@ function showInfo(c){
     const can=c.t>=2&&S.plots.roost>0;
     $('infTx').innerHTML=`<b>${ch.names[c.t]}</b>${sk.skill}${pw?': '+sk.per(pw):'. Merge to hatch.'}${c.t>=2&&!S.plots.roost?' Restore the Dragon Roost to send it home.':''}${can?`<button class="send tt" id="sendR">To the Roost</button>`:''}<div class="ch">${chainRow(c.k,c.t)}</div>`;
     const b=$('sendR');if(b)b.onclick=()=>sendToRoost(sel);return}
-  const hint=c.s?'Sealed: merge a match into it to free it.':ch.collect?`Tap to collect ${ch.val[c.t]} ${ch.collect}.`:c.t<ch.items.length-1?'Merge two to make something better.':'The best of its kind!';
-  $('infTx').innerHTML=`<b>${ch.names[c.t]}</b>${hint}<div class="ch">${chainRow(c.k,c.t)}</div>`;
+  const hint=c.s?'Sealed: merge a match into it to free it.':ch.collect?`Worth ${ch.val[c.t]} ${ch.collect}. Merge two for more, or collect it now.`:c.t<ch.items.length-1?'Merge two to make something better.':'The best of its kind!';
+  $('infTx').innerHTML=`<b>${ch.names[c.t]}</b>${hint}${ch.collect&&!c.s?`<button class="send tt" id="colB">Collect +${ch.val[c.t]}</button>`:''}<div class="ch">${chainRow(c.k,c.t)}</div>`;
+  const cb=$('colB');if(cb)cb.onclick=()=>collect(sel);
 }
 function select(i){if(sel>=0)cells[sel].classList.remove('sel');sel=i;if(i>=0){cells[i].classList.add('sel');showInfo(S.board[i])}}
 function popItem(i){if(!items[i])return;items[i].classList.remove('pop');void items[i].offsetWidth;items[i].classList.add('pop')}
@@ -149,16 +150,20 @@ function tapCell(i){
     popItem(i);drawItem(j,'pop');hud();select(i);after();return;
   }
   if(c.s){select(i);return}
+  select(i);
+}
+// coins, gems and energy items are only used after pressing Collect
+function collect(i){
+  const c=S.board[i];if(!c||c.s||!CH[c.k]?.collect)return;
   const ch=CH[c.k];
-  if(ch.collect){
+  {
     const v=ch.val[c.t],p=cellCenter(i);
     S.board[i]=null;drawItem(i);select(-1);
     if(c.k==='coin')fly(coinImg,p,'pC',()=>{S.coins+=v;hud();bump('pC');save()});
     else if(c.k==='gem')fly(gemImg,p,'pG',()=>{S.gems+=v;hud();bump('pG');save()});
     else fly(I.bolt1,p,'pE',()=>{S.energy+=v;hud();bump('pE');save()});
-    after();return;
+    after();
   }
-  select(i);
 }
 function discover(k,t,show=true){
   if(t>(S.disc[k]??-1)){S.disc[k]=t;if(show&&t>0)toast(`<img src="${I[CH[k].items[t]]}" alt=""><div class="t tt">New: ${CH[k].names[t]}!</div>`,1500);levelUps(R.addXp(S,3));return true}
