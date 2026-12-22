@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import * as R from './rules.js?v=8afc1610ff';
-import {LOOK,STYLE_NAMES} from './rooms.js?v=8afc1610ff';
+import * as R from './rules.js?v=8ff40c83a3';
+import {LOOK,STYLE_NAMES} from './rooms.js?v=8ff40c83a3';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;
-const VERSION='0.5.4';
+const VERSION='0.5.5';
 const SAVE='hearthcove-preview-v1'; // keep this key: saves must survive updates
 $('ver').textContent='v'+VERSION;
 const {CH,GEN,PLOTS,COLS,ROWS}=R;
@@ -301,14 +301,23 @@ function drawOrders(){
   while(S.orders.length<4)S.orders.push(R.newOrder(S));
   const h=R.have(S);
   const gift=S.gifts.length?`<div class="ord giftc"><svg viewBox="0 0 40 40"><use href="#i-gift"/></svg><b>${S.gifts.length} gift${S.gifts.length>1?'s':''} from town</b><button class="tt" id="giftP">Place</button></div>`:'';
-  $('orders').innerHTML=gift+S.orders.map(o=>{
+  // orders you can serve right now jump to the front (keeping their order otherwise)
+  const list=[...S.orders.filter(o=>R.orderReady(o,h)),...S.orders.filter(o=>!R.orderReady(o,h))];
+  const readyIds=list.filter(o=>R.orderReady(o,h)).map(o=>o.id).join();
+  const cards=list.map(o=>{
     const m={...h};
     const ws=o.wants.map(w=>{const k=w.k+w.t;const ok=m[k]>0;if(ok)m[k]--;return `<div class="w${ok?' ok':''}"><img src="${I[CH[w.k].items[w.t]]}" alt="${CH[w.k].names[w.t]}"></div>`}).join('');
     const rd=R.orderReady(o,h);
     return `<div class="ord${rd?' ready':''}" data-id="${o.id}"><div class="pt"><img src="${I[o.v]}" alt=""></div><div class="nm">${o.n}</div><div class="wants">${ws}</div>
     <div class="rw"><span><svg viewBox="0 0 40 40"><use href="#i-coin"/></svg>${Math.round(o.coins*R.goldMult(S))}</span>${o.egg?`<span><img src="${I['dr_'+o.egg+'_0']}" alt="egg"></span>`:''}<span><svg viewBox="0 0 40 40"><use href="#i-bolt"/></svg>${o.e}</span><span><svg viewBox="0 0 40 40"><use href="#i-star"/></svg>${o.xp}</span></div>
-    <button class="serve tt" data-id="${o.id}">Serve</button></div>`}).join('');
+    <button class="serve tt" data-id="${o.id}">Serve</button></div>`});
+  const nr=readyIds?readyIds.split(',').length:0;
+  $('orders').innerHTML=cards.slice(0,nr).join('')+gift+cards.slice(nr).join('');
+  // when a new order becomes ready, scroll the row back so it shows
+  if(readyIds&&readyIds!==lastReady){const el=$('orders');el.scrollTo({left:0,top:0,behavior:'smooth'})}
+  lastReady=readyIds;
 }
+let lastReady='';
 function markWanted(){
   const want=new Set();S.orders.forEach(o=>o.wants.forEach(w=>want.add(w.k+w.t)));
   items.forEach((e,i)=>{if(!e)return;const c=S.board[i];e.classList.toggle('want',!!(c&&!c.g&&!c.s&&want.has(c.k+c.t)))});
