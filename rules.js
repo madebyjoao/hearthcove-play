@@ -236,11 +236,21 @@ export const ROOMS = [
   { id: 'harb_attic', b: 'home3', n: 'Attic', need: 2, cost: 1900, spots: ['floor', 'walls', 'bed', 'chests', 'window', 'light'] },
   { id: 'weave_loom', b: 'home2', n: 'Loom room', need: 1, cost: 1100, spots: ['floor', 'walls', 'loom', 'yarn', 'shelves', 'rug'] },
   { id: 'weave_dye', b: 'home2', n: 'Dye room', need: 2, cost: 2200, spots: ['floor', 'walls', 'vats', 'line', 'table', 'light'] },
+  { id: 'forge_work', b: 'forge', n: 'Workshop', need: 1, cost: 800, spots: ['floor', 'walls', 'anvil', 'furnace', 'rack', 'bench', 'light'] },
+  { id: 'forge_armoury', b: 'forge', n: 'Armoury', need: 3, cost: 2600, spots: ['floor', 'walls', 'racks', 'stands', 'banners', 'display'] },
+  { id: 'market_hall', b: 'market', n: 'Trading hall', need: 1, cost: 900, spots: ['floor', 'walls', 'counter', 'stalls', 'goods', 'light', 'sign'] },
+  { id: 'market_store', b: 'market', n: 'Storeroom', need: 2, cost: 1800, spots: ['floor', 'walls', 'shelves', 'crates', 'barrels', 'desk'] },
+  { id: 'mill_floor', b: 'windmill', n: 'Mill floor', need: 1, cost: 1000, spots: ['floor', 'walls', 'millstone', 'sacks', 'gears', 'light'] },
+  { id: 'mill_bakery', b: 'windmill', n: 'Bakery', need: 2, cost: 2000, spots: ['floor', 'walls', 'oven', 'bread', 'shelves', 'rug', 'light'] },
+  { id: 'saw_shed', b: 'mill', n: "Carpenter's shed", need: 1, cost: 1400, spots: ['floor', 'walls', 'saw', 'lumber', 'bench', 'tools', 'light'] },
 ];
 export const SPOT_NAMES = { floor: 'Floor', walls: 'Walls', bar: 'Bar counter', tables: 'Tables', fire: 'Fireplace', light: 'Lighting', corner: 'Cosy corner',
   stove: 'Stove', worktable: 'Work table', shelves: 'Shelves', pots: 'Pots and pans', pantry: 'Pantry', bed: 'Bed', rug: 'Rug', wardrobe: 'Wardrobe', lamp: 'Lamp',
   nets: 'Nets and ropes', bench: 'Workbench', lantern: 'Lantern', crates: 'Crates', chest: 'Sea chest', seat: 'Window seat', couch: 'Couch', table: 'Table',
-  chests: 'Chests', window: 'Window', loom: 'Loom', yarn: 'Yarn baskets', vats: 'Dye vats', line: 'Drying lines' };
+  chests: 'Chests', window: 'Window', loom: 'Loom', yarn: 'Yarn baskets', vats: 'Dye vats', line: 'Drying lines',
+  anvil: 'Anvil', furnace: 'Furnace', rack: 'Weapon rack', racks: 'Weapon racks', stands: 'Armour stands', banners: 'Banners', display: 'Trophy table',
+  counter: 'Counter', stalls: 'Stall', goods: 'Goods', sign: 'Shop sign', barrels: 'Barrels', desk: 'Desk', millstone: 'Millstone', sacks: 'Flour sacks',
+  gears: 'Gears', oven: 'Bread oven', bread: 'Bread table', saw: 'Saw bench', lumber: 'Lumber', tools: 'Tool wall' };
 export function spotCost(room, spot) {
   const fixed = room.spots.filter(s => SPOTW[s]).reduce((a, s) => a + SPOTW[s], 0);
   const w = SPOTW[spot] ?? (1 - fixed) / room.spots.filter(s => !SPOTW[s]).length;
