@@ -111,7 +111,7 @@ export function fresh(now = Date.now()) {
   return {
     v: SAVE_V, coins: 200, gems: 40, energy: ENERGY_MAX, eAt: now, fire: 0, xp: 0, lvl: 1,
     board: freshBoard(), store: [], slots: STORE_START, gifts: [], orders: [], oid: 0,
-    disc: { hearth: 1, coin: 1, bolt: 0 }, unl: { hearth: 1, coin: 1 }, roost: [], trophy: {}, emberAcc: 0, tideAcc: 0, tideAt: now,
+    disc: { hearth: 1, coin: 1, bolt: 0 }, unl: { hearth: 1, coin: 1 }, roost: [], trophy: {}, emberAcc: 0, tideAcc: 0, tideAt: now, rooms: {},
     plots: Object.fromEntries(PLOTS.map(p => [p.id, p.start || 0])),
   };
 }
@@ -121,6 +121,7 @@ export function migrate(s, now = Date.now()) {
   if (s && s.v === SAVE_V) {
     // fields added in 0.3
     s.roost ||= []; s.trophy ||= {}; s.emberAcc ||= 0; s.tideAcc ||= 0; s.tideAt ||= now;
+    s.rooms ||= {};
     for (const p of PLOTS) s.plots[p.id] ??= 0;
     return s;
   }
@@ -220,3 +221,42 @@ export const plotCost = (p, lv) => p.cost[lv];
 export const BOOK = ['hearth', 'sea', 'forge', 'bake', 'lamp', 'cloth', 'wood', 'alch', 'ember', 'tide', 'gold', 'coin', 'gem', 'bolt'];
 export const bookDone = (S, k) => (S.disc[k] ?? -1) >= maxTier(k);
 export const bookReward = k => 3 * CH[k].items.length;
+
+// ---------- interiors (decorating rooms) ----------
+// Every room has Floor and Walls (light weights) plus furniture spots. Cost per spot = room cost x weight.
+// Rewards are energy only: a little per spot, a bonus per room, a bonus + trophy per building.
+const SPOTW = { floor: 0.08, walls: 0.08 };
+export const ROOMS = [
+  { id: 'inn_common', b: 'tavern', n: 'Common room', need: 1, cost: 600, spots: ['floor', 'walls', 'bar', 'tables', 'fire', 'light', 'corner'] },
+  { id: 'inn_kitchen', b: 'tavern', n: 'Kitchen', need: 2, cost: 1200, spots: ['floor', 'walls', 'stove', 'worktable', 'shelves', 'pots', 'pantry'] },
+  { id: 'inn_guest', b: 'tavern', n: 'Guest room', need: 3, cost: 2400, spots: ['floor', 'walls', 'bed', 'rug', 'wardrobe', 'lamp'] },
+];
+export const SPOT_NAMES = { floor: 'Floor', walls: 'Walls', bar: 'Bar counter', tables: 'Tables', fire: 'Fireplace', light: 'Lighting', corner: 'Cosy corner',
+  stove: 'Stove', worktable: 'Work table', shelves: 'Shelves', pots: 'Pots and pans', pantry: 'Pantry', bed: 'Bed', rug: 'Rug', wardrobe: 'Wardrobe', lamp: 'Lamp' };
+export function spotCost(room, spot) {
+  const fixed = room.spots.filter(s => SPOTW[s]).reduce((a, s) => a + SPOTW[s], 0);
+  const w = SPOTW[spot] ?? (1 - fixed) / room.spots.filter(s => !SPOTW[s]).length;
+  return Math.max(10, Math.round(room.cost * w / 10) * 10);
+}
+export const spotEnergy = (room, spot) => Math.round(2 + spotCost(room, spot) / 600);
+export const roomBonus = room => Math.round(15 + room.cost / 200);
+export const buildingRooms = b => ROOMS.filter(r => r.b === b);
+export const roomDone = (S, room) => room.spots.every(s => S.rooms?.[room.id]?.[s] != null);
+export function roomOpen(S, room) {
+  const list = buildingRooms(room.b), i = list.indexOf(room);
+  return (S.plots[room.b] || 0) >= room.need && (i === 0 || roomDone(S, list[i - 1]));
+}
+export const buildingDone = (S, b) => buildingRooms(b).length > 0 && buildingRooms(b).every(r => roomDone(S, r));
+// buy a spot (or switch style for free if already bought). Returns {energy, roomDone, buildingDone} or null.
+export function buySpot(S, room, spot, style) {
+  S.rooms ||= {}; S.rooms[room.id] ||= {};
+  const had = S.rooms[room.id][spot] != null;
+  if (had) { S.rooms[room.id][spot] = style; return { energy: 0, switched: true }; }
+  if (!roomOpen(S, room)) return null;
+  const c = spotCost(room, spot); if (S.coins < c) return null;
+  S.coins -= c; S.rooms[room.id][spot] = style;
+  let energy = spotEnergy(room, spot), rd = false, bd = false;
+  if (roomDone(S, room)) { rd = true; energy += roomBonus(room); if (buildingDone(S, room.b)) { bd = true; energy += 15 * buildingRooms(room.b).length; S.trophy['home_' + room.b] = 1; } }
+  S.energy += energy;
+  return { energy, roomDone: rd, buildingDone: bd };
+}
