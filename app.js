@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import * as R from './rules.js?v=04b7f15542';
-import {LOOK,STYLE_NAMES} from './rooms.js?v=04b7f15542';
+import * as R from './rules.js?v=0a1ed1a392';
+import {LOOK,STYLE_NAMES} from './rooms.js?v=0a1ed1a392';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;
-const VERSION='0.5.0';
+const VERSION='0.5.1';
 const SAVE='hearthcove-preview-v1'; // keep this key: saves must survive updates
 $('ver').textContent='v'+VERSION;
 const {CH,GEN,PLOTS,COLS,ROWS}=R;
@@ -780,6 +780,47 @@ async function startTown(){
     const sunl=new THREE.PointLight(0xcfe9ff,5,6,1.5);sunl.position.set(0,0,1.2);g.add(sunl);
     return g;
   }
+  // pieces built in code for rooms that have no ready model
+  const mat=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.85,...o});
+  const mbox=(g,w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;g.add(o);return o};
+  const PROC={
+    win(p){
+      if(p.kind==='square'){return windowMesh(p.at)}
+      const g=new THREE.Group();const [x,y,z]=p.at;g.position.set(x+.02,y,z);g.rotation.y=Math.PI/2;
+      const glass=mat(0xbfe6ff,{emissive:0x8fd0ff,emissiveIntensity:.55,roughness:.2});
+      if(p.kind==='round'){const gl=new THREE.Mesh(new THREE.CircleGeometry(.85,32),glass);gl.position.z=.01;g.add(gl);
+        const rim=new THREE.Mesh(new THREE.TorusGeometry(.9,.12,10,40),mat(0xc8963a,{metalness:.6,roughness:.35}));rim.position.z=.08;g.add(rim);
+        for(let k=0;k<8;k++){const a=k/8*6.283;const b=new THREE.Mesh(new THREE.SphereGeometry(.05,8,6),mat(0x8a6a2a,{metalness:.6}));b.position.set(Math.cos(a)*.9,Math.sin(a)*.9,.18);g.add(b)}}
+      else{const w=windowMesh([0,0,0]);w.position.set(0,0,0);w.rotation.y=0;g.add(w);
+        const wr=iget('h_wreath');wr.scale.setScalar(.75);wr.position.set(0,0,.25);g.add(wr);
+        for(const dx of [-.7,.7]){const c=iget('d_candle_lit');c.scale.setScalar(.5);c.position.set(dx,-1.04,.25);g.add(c)}}
+      const l=new THREE.PointLight(0xcfe9ff,5,6,1.5);l.position.set(0,0,1.2);g.add(l);return g},
+    loom(p){
+      const g=new THREE.Group();g.position.set(p.at[0],0,p.at[1]);const wd=mat(p.wood),cl=mat(p.cloth),th=mat(p.thread);
+      for(const sx of [-1.2,1.2])for(const sz of [0,1]){mbox(g,.16,sz?1.4:2.8,.16,wd,sx,sz?.7:1.4,sz)}
+      mbox(g,2.6,.16,.18,wd,0,2.75,0);mbox(g,2.6,.14,.16,wd,0,1.35,1);mbox(g,2.6,.12,.12,wd,0,.5,1);mbox(g,.14,.14,1.1,wd,-1.2,1.35,.5);mbox(g,.14,.14,1.1,wd,1.2,1.35,.5);
+      for(let k=0;k<26;k++){const x=-1.05+k*2.1/25;const t=new THREE.Mesh(new THREE.BoxGeometry(.025,1.45,.025),th);t.position.set(x,2,.35);t.rotation.x=-.2;g.add(t)}
+      const cloth=new THREE.Mesh(new THREE.BoxGeometry(2.2,.6,.04),cl);cloth.position.set(0,1.45,.85);cloth.rotation.x=-1.2;cloth.castShadow=true;g.add(cloth);
+      mbox(g,1.6,.14,.5,wd,0,.75,2);mbox(g,.12,.7,.12,wd,-.65,.37,2);mbox(g,.12,.7,.12,wd,.65,.37,2);
+      if(p.festive){const gm=mat(0x2f6b46),rb=mat(0xc0392b);for(let k=0;k<12;k++){const x=-1.25+k*2.5/11;const lf=new THREE.Mesh(new THREE.SphereGeometry(.14,8,6),gm);lf.position.set(x,2.65-Math.sin(k/11*Math.PI)*.25,.12);g.add(lf);
+        if(k%2){const b=new THREE.Mesh(new THREE.SphereGeometry(.08,8,6),rb);b.position.set(x,2.52-Math.sin(k/11*Math.PI)*.25,.22);g.add(b)}}}
+      return g},
+    vats(p){
+      const g=new THREE.Group();const tub=mat(p.tub,{side:THREE.DoubleSide}),band=mat(0x3a3a3a,{metalness:.5,roughness:.5});
+      [[-3.7,-3.9],[-2.1,-4],[-3.8,-2.3]].forEach(([x,z],k)=>{const t=new THREE.Mesh(new THREE.CylinderGeometry(.62,.55,1,24,1,true),tub);t.position.set(x,.5,z);t.castShadow=true;g.add(t);
+        const bot=new THREE.Mesh(new THREE.CircleGeometry(.55,24),tub);bot.rotation.x=-Math.PI/2;bot.position.set(x,.02,z);g.add(bot);
+        for(const y of [.2,.8]){const b=new THREE.Mesh(new THREE.TorusGeometry(.6+(y-.5)*.06,.035,6,28),band);b.rotation.x=Math.PI/2;b.position.set(x,y,z);g.add(b)}
+        const liq=new THREE.Mesh(new THREE.CircleGeometry(.58,24),mat(p.dyes[k],{roughness:.15,emissive:p.dyes[k],emissiveIntensity:.15}));liq.rotation.x=-Math.PI/2;liq.position.set(x,.86,z);g.add(liq)});
+      const pole=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,2.4,8),mat(0x8d5f31));pole.position.set(-2.9,.9,-3.2);pole.rotation.z=.9;g.add(pole);return g},
+    line(p){
+      const g=new THREE.Group();const wd=mat(0x7a4f2c);
+      for(const x of [-.8,4.4]){mbox(g,.16,3.4,.16,wd,x,1.7,-3.8)}
+      const rope=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,5.2,6),mat(0xd8c49a));rope.rotation.z=Math.PI/2;rope.position.set(1.8,3.25,-3.8);g.add(rope);
+      p.cloths.forEach((c,k)=>{const pg=new THREE.PlaneGeometry(1,1.3,4,6);const pa=pg.attributes.position;for(let i=0;i<pa.count;i++)pa.setZ(i,Math.sin(pa.getY(i)*2+k)*.06);pg.computeVertexNormals();
+        const cl=new THREE.Mesh(pg,mat(c,{side:THREE.DoubleSide}));cl.position.set(-.1+k*1.2,2.6,-3.8);cl.rotation.y=(k%2?.15:-.1);cl.castShadow=true;g.add(cl);
+        for(const dx of [-.4,.4]){const pin=new THREE.Mesh(new THREE.BoxGeometry(.05,.14,.05),wd);pin.position.set(-.1+k*1.2+dx,3.25,-3.78);g.add(pin)}});
+      return g},
+  };
   // room state
   const roomRoot=new THREE.Group();rScene.add(roomRoot);
   let inside=null,spotG={},floorM=null,wallM=[],villager=null,fireFX=[];
@@ -798,6 +839,7 @@ async function startTown(){
     const look=LOOK[room.id].spots[spot][st];
     (look.items||[]).forEach(([n,x,y,z,ry,s])=>{const o=iget(n);o.position.set(x,y,z);o.rotation.y=ry||0;if(s)o.scale.setScalar(s);g.add(o)});
     if(look.fire){const f=fireplace(look.fire);g.add(f)}
+    if(look.proc)g.add(PROC[look.proc.k](look.proc));
     (look.light||[]).forEach(([x,y,z,c,i])=>{const l=new THREE.PointLight(c,i,8,1.6);l.position.set(x,y,z);g.add(l)});
     if(inside.anim===spot){g.scale.setScalar(.01);g.userData.grow=0;inside.anim=null}
   }
@@ -812,10 +854,11 @@ async function startTown(){
     // cut edges of the walls and floor, and skirting boards
     const edge=new THREE.MeshStandardMaterial({color:0x5a3b26,roughness:.9});
     const bx=(w,h,d,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),edge);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;roomRoot.add(o)};
-    bx(.35,5.2,10.35,-5.17,2.5,-.17);bx(10.35,5.2,.35,-.17,2.5,-5.17);bx(10.35,.5,.35,-.17,-.25,5.17);bx(.35,.5,10.35,5.17,-.25,-.17);
+    bx(.35,5.2,10.4,-5.2,2.5,-.2);bx(10.4,5.2,.35,-.2,2.5,-5.2);bx(10.35,.5,.35,-.17,-.25,5.17);bx(.35,.5,10.35,5.17,-.25,-.17);
     bx(.12,.3,10,-4.94,.15,0);bx(10,.3,.12,0,.15,-4.94);
     if(look.window)roomRoot.add(windowMesh(look.window));
     room.spots.forEach(s=>buildSpot(room,s));
+    if(look.done&&R.roomDone(S,room))look.done.forEach(([n,x,y,z,ry,sc])=>{const o=iget(n);o.position.set(x,y,z);o.rotation.y=ry||0;if(sc)o.scale.setScalar(sc);roomRoot.add(o)});
     if(look.villager&&R.roomDone(S,room)){const v=look.villager;const o=iget(v.m);o.position.set(v.x,0,v.z);o.rotation.y=v.ry;
       const H=['1H','2H','Shield','Knife','Throwable','Crossbow','Spellbook','Wand','Staff','Axe'];o.traverse(m=>{if(m.isMesh&&H.some(h=>m.name.includes(h)))m.visible=false});
       const mx=new THREE.AnimationMixer(o);const cl=ilib._anims.filter(a=>a.name==='Idle').find(a=>o.getObjectByName(a.tracks[0].name.split('.')[0]));if(cl)mx.clipAction(cl).play();

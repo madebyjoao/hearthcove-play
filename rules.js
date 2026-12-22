@@ -230,9 +230,17 @@ export const ROOMS = [
   { id: 'inn_common', b: 'tavern', n: 'Common room', need: 1, cost: 600, spots: ['floor', 'walls', 'bar', 'tables', 'fire', 'light', 'corner'] },
   { id: 'inn_kitchen', b: 'tavern', n: 'Kitchen', need: 2, cost: 1200, spots: ['floor', 'walls', 'stove', 'worktable', 'shelves', 'pots', 'pantry'] },
   { id: 'inn_guest', b: 'tavern', n: 'Guest room', need: 3, cost: 2400, spots: ['floor', 'walls', 'bed', 'rug', 'wardrobe', 'lamp'] },
+  { id: 'fish_loft', b: 'home1', n: 'Net loft', need: 1, cost: 500, spots: ['floor', 'walls', 'nets', 'bench', 'lantern', 'crates'] },
+  { id: 'fish_bed', b: 'home1', n: "Fen's bedroom", need: 2, cost: 1100, spots: ['floor', 'walls', 'bed', 'rug', 'chest', 'seat'] },
+  { id: 'harb_parlour', b: 'home3', n: 'Parlour', need: 1, cost: 900, spots: ['floor', 'walls', 'couch', 'fire', 'rug', 'table', 'light'] },
+  { id: 'harb_attic', b: 'home3', n: 'Attic', need: 2, cost: 1900, spots: ['floor', 'walls', 'bed', 'chests', 'window', 'light'] },
+  { id: 'weave_loom', b: 'home2', n: 'Loom room', need: 1, cost: 1100, spots: ['floor', 'walls', 'loom', 'yarn', 'shelves', 'rug'] },
+  { id: 'weave_dye', b: 'home2', n: 'Dye room', need: 2, cost: 2200, spots: ['floor', 'walls', 'vats', 'line', 'table', 'light'] },
 ];
 export const SPOT_NAMES = { floor: 'Floor', walls: 'Walls', bar: 'Bar counter', tables: 'Tables', fire: 'Fireplace', light: 'Lighting', corner: 'Cosy corner',
-  stove: 'Stove', worktable: 'Work table', shelves: 'Shelves', pots: 'Pots and pans', pantry: 'Pantry', bed: 'Bed', rug: 'Rug', wardrobe: 'Wardrobe', lamp: 'Lamp' };
+  stove: 'Stove', worktable: 'Work table', shelves: 'Shelves', pots: 'Pots and pans', pantry: 'Pantry', bed: 'Bed', rug: 'Rug', wardrobe: 'Wardrobe', lamp: 'Lamp',
+  nets: 'Nets and ropes', bench: 'Workbench', lantern: 'Lantern', crates: 'Crates', chest: 'Sea chest', seat: 'Window seat', couch: 'Couch', table: 'Table',
+  chests: 'Chests', window: 'Window', loom: 'Loom', yarn: 'Yarn baskets', vats: 'Dye vats', line: 'Drying lines' };
 export function spotCost(room, spot) {
   const fixed = room.spots.filter(s => SPOTW[s]).reduce((a, s) => a + SPOTW[s], 0);
   const w = SPOTW[spot] ?? (1 - fixed) / room.spots.filter(s => !SPOTW[s]).length;
