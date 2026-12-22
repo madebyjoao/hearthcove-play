@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import * as R from './rules.js?v=6c3687af1f';
+import * as R from './rules.js?v=8ada97b8e4';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;
-const VERSION='0.3.4';
+const VERSION='0.4.0';
 const SAVE='hearthcove-preview-v1'; // keep this key: saves must survive updates
 $('ver').textContent='v'+VERSION;
 const {CH,GEN,PLOTS,COLS,ROWS}=R;
@@ -403,9 +403,14 @@ async function startTown(){
   const hx=(q,r)=>new THREE.Vector3(2*q+r,0,r*SQ);
   const dist=(q,r)=>Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r));
   const DIRS=[[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]];
-  const RAD=4;
+  const RAD=6;
   const isLand=(q,r)=>dist(q,r)<=RAD;
+  const key=(q,r)=>q+','+r;
   const COAST=[['hex_coast_A',[1]],['hex_coast_B',[1,2]],['hex_coast_C',[0,1,2]],['hex_coast_D',[5,0,1,2]]];
+  // road tiles: which hex edges each one joins at rotation 0 (0 E, 1 SE, 2 SW, 3 W, 4 NW, 5 NE)
+  const ROADS=[['road_M',[3]],['road_A',[0,3]],['road_B',[3,5]],['road_C',[3,4]],['road_D',[1,3,5]],['road_E',[0,3,5]],['road_F',[0,1,3]],['road_G',[2,3,4]],
+    ['road_H',[0,1,3,5]],['road_I',[1,2,4,5]],['road_J',[0,1,2,3]],['road_K',[1,2,3,4,5]],['road_L',[0,1,2,3,4,5]]];
+  const fitTile=(set,mask)=>{for(const [n,base] of set)for(let k=0;k<6;k++){const want=base.map(i=>((i-k)%6+6)%6);if(mask.every((w,i)=>w===want.includes(i)))return [n,k]}return null};
   const world=new THREE.Group();scene.add(world);
   // repaint the texture's water strip one bright colour, so tiles and sea match
   let waterMat=null;lib.hex_water.traverse(m=>{if(m.isMesh&&!waterMat)waterMat=m});
@@ -419,48 +424,86 @@ async function startTown(){
   const sea=new THREE.Mesh(seaGeo,waterMat.material);
   // shallow water glow around the island
   {const cv=document.createElement('canvas');cv.width=cv.height=256;const cx=cv.getContext('2d');const gr=cx.createRadialGradient(128,128,40,128,128,128);
-   gr.addColorStop(0,'rgba(150,240,235,.75)');gr.addColorStop(.62,'rgba(120,225,235,.45)');gr.addColorStop(1,'rgba(120,225,235,0)');cx.fillStyle=gr;cx.fillRect(0,0,256,256);
+   gr.addColorStop(0,'rgba(150,240,235,.75)');gr.addColorStop(.66,'rgba(120,225,235,.45)');gr.addColorStop(1,'rgba(120,225,235,0)');cx.fillStyle=gr;cx.fillRect(0,0,256,256);
    const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;
-   const sh=new THREE.Mesh(new THREE.PlaneGeometry(26,24),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,fog:false}));sh.rotation.x=-Math.PI/2;sh.position.set(0,-.185,.4);sh.renderOrder=1;world.add(sh)}sea.rotation.x=-Math.PI/2;sea.position.y=-0.2;sea.receiveShadow=true;world.add(sea);
+   const sh=new THREE.Mesh(new THREE.PlaneGeometry(36,33),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,fog:false}));sh.rotation.x=-Math.PI/2;sh.position.set(0,-.185,.4);sh.renderOrder=1;world.add(sh)}
+  sea.rotation.x=-Math.PI/2;sea.position.y=-0.2;sea.receiveShadow=true;world.add(sea);
 
-  const rnd=(s=>()=>(s=(s*16807)%2147483647)/2147483647)(7);
+  const rnd=(s=>()=>(s=(s*16807)%2147483647)/2147483647)(11);
   const tile=(n,q,r,rot=0,y=0)=>{const o=get(n);o.position.copy(hx(q,r));o.position.y+=y;o.rotation.y=rot;world.add(o);return o};
-  for(let q=-RAD-3;q<=RAD+3;q++)for(let r=-RAD-3;r<=RAD+3;r++){
-    const d=dist(q,r);if(d>RAD+2)continue;
-    if(d<RAD){tile('hex_grass',q,r);continue}
-    if(d>RAD)continue;
-    const mask=DIRS.map(([dq,dr])=>!isLand(q+dq,r+dr));
-    let done=false;
-    for(const [n,base] of COAST){for(let k=0;k<6&&!done;k++){const want=base.map(i=>((i-k)%6+6)%6);
-      if(mask.every((w,i)=>w===want.includes(i))){tile(n,q,r,k*Math.PI/3);done=true}}if(done)break}
-    if(!done)tile('hex_grass',q,r);
+  const deco=(n,x,z,s=1,ry=null)=>{const o=get(n);o.position.set(x,0,z);o.scale.setScalar(s);o.rotation.y=ry??rnd()*6.28;world.add(o);return o};
+
+  // --- town plan: plots, mountains, roads from the plaza to every door and to the pier ---
+  const plotAt=new Map(PLOTS.map(p=>[key(p.q,p.r),p]));
+  const MOUNT=[['mountain_B_grass_trees',-3,-2],['mountain_A_grass_trees',-4,-1],['mountain_C_grass_trees',4,-5],['hills_B_trees',0,-5],['hills_C_trees',5,-1],['hills_A_trees',-2,-3]];
+  const blocked=new Set([...plotAt.keys(),...MOUNT.map(m=>key(m[1],m[2]))]);
+  const inner=(q,r)=>dist(q,r)<=RAD-1;
+  // roads: each new path prefers existing road (so paths merge into a few streets); only the links walked are drawn
+  const road=new Set(['0,0']);const links=new Map();
+  const link=(k,i)=>{if(!links.has(k))links.set(k,new Set());links.get(k).add(i)};
+  function path(goal){
+    const start=key(0,0),cost=new Map([[start,0]]),prev=new Map([[start,null]]);const open=[[0,0,0]];
+    while(open.length){open.sort((x,y)=>x[2]-y[2]);const [q,r,c]=open.shift();const k=key(q,r);if(k===goal)break;if(c>cost.get(k))continue;
+      DIRS.forEach(([dq,dr],i)=>{const n=[q+dq,r+dr],nk=key(...n);if(!inner(...n)||blocked.has(nk))return;
+        const nc=c+(road.has(nk)?.35:1)+(i%3?0:.05);if(nc<(cost.get(nk)??1e9)){cost.set(nk,nc);prev.set(nk,[k,i]);open.push([...n,nc])}})}
+    let k=goal;while(prev.get(k)){const [pk,i]=prev.get(k);road.add(k);road.add(pk);link(pk,i);link(k,(i+3)%6);k=pk}
   }
-  // decoration
-  const used=new Set(PLOTS.map(p=>p.q+','+p.r));['0,0','-2,4','-1,4','1,-1','0,1','-1,0'].forEach(k=>used.add(k));
-  const deco=(n,q,r,s=1,ox=0,oz=0,ry=null)=>{const o=get(n);o.position.copy(hx(q,r)).add(new THREE.Vector3(ox,0,oz));o.scale.setScalar(s);o.rotation.y=ry??rnd()*6.28;world.add(o);return o};
-  deco('mountain_B_grass_trees',-1,-3,1);deco('mountain_A_grass_trees',-2,-2,.9);deco('hills_A_trees',2,-4,.95);deco('hills_A_trees',-3,-1,.8);
-  ['-1,-3','-2,-2','2,-4','-3,-1'].forEach(k=>used.add(k));
-  const trees=['trees_A_small','trees_A_medium','trees_B_small','trees_B_medium','tree_single_A','tree_single_B'];
+  const door={};
+  const order=[...PLOTS].sort((x,y)=>dist(x.q,x.r)-dist(y.q,y.r));
+  for(const p of order){
+    const opts=DIRS.map(([dq,dr],i)=>({q:p.q+dq,r:p.r+dr,i})).filter(o=>inner(o.q,o.r)&&!blocked.has(key(o.q,o.r))).sort((a,b)=>(road.has(key(b.q,b.r))-road.has(key(a.q,a.r)))||dist(a.q,a.r)-dist(b.q,b.r));
+    const d=opts[0];door[p.id]=d;path(key(d.q,d.r));link(key(d.q,d.r),(d.i+3)%6);
+  }
+  path(key(-3,5));link(key(-3,5),1);
+  // ground tiles
+  for(let q=-RAD-1;q<=RAD+1;q++)for(let r=-RAD-1;r<=RAD+1;r++){
+    const d=dist(q,r);if(d>RAD)continue;
+    if(d===RAD){const mask=DIRS.map(([dq,dr])=>!isLand(q+dq,r+dr));const f=fitTile(COAST,mask);f?tile(f[0],q,r,f[1]*Math.PI/3):tile('hex_grass',q,r);continue}
+    if(road.has(key(q,r))){const ls=links.get(key(q,r))||new Set();const mask=DIRS.map((_,i)=>ls.has(i));
+      const f=fitTile(ROADS,mask)||['road_L',0];tile(f[0],q,r,f[1]*Math.PI/3);continue}
+    tile('hex_grass',q,r);
+  }
+  // mountains and hills at the back
+  MOUNT.forEach(([n,q,r])=>{const p=hx(q,r);deco(n,p.x,p.z,1)});
+  // plaza: a festive tree with presents, the well and a snowman nearby
+  {const c=hx(0,0);deco('h_christmas_tree_decorated',c.x,c.z,.4,0);
+   [['h_present_A_red',.5,.25],['h_present_B_blue',-.45,.35],['h_present_C_yellow',.1,.55]].forEach(([n,x,z])=>deco(n,c.x+x,c.z+z,.28));}
+  const freeNear=(q,r)=>DIRS.map(([dq,dr])=>[q+dq,r+dr]).filter(([a,b])=>inner(a,b)&&!road.has(key(a,b))&&!blocked.has(key(a,b)));
+  const taken=new Set();
+  {const w=freeNear(0,0)[0]||[1,1];const p=hx(...w);deco('b_well',p.x,p.z,1.3,.4);taken.add(key(...w));
+   [['barrel',.55,.4],['bucket_water',-.5,.3]].forEach(([n,x,z])=>deco(n,p.x+x,p.z+z,1.3));
+   const s=freeNear(0,0).find(([a,b])=>!taken.has(key(a,b)));if(s){const ps=hx(...s);deco('h_snowman_A',ps.x,ps.z,.22,.3);deco('h_candycane_large',ps.x+.55,ps.z+.3,.12);taken.add(key(...s))}}
+  // lamp posts along the roads
+  let li=0;for(const k of road){if(k==='0,0')continue;const [q,r]=k.split(',').map(Number);if(li++%3)continue;
+    const side=DIRS.findIndex(([dq,dr])=>!road.has(key(q+dq,r+dr)));if(side<0)continue;const c=hx(q,r),o=hx(DIRS[side][0],DIRS[side][1]).multiplyScalar(.34);
+    deco('h_lantern_mini',c.x+o.x,c.z+o.z,1.35,0)}
+  // nature on free ground: a forest to the west, scattered trees and rocks elsewhere, rocks and palms on the shore
+  const nearPlot=new Set();PLOTS.forEach(p=>DIRS.forEach(([dq,dr])=>nearPlot.add(key(p.q+dq,p.r+dr))));
+  const TREES=['trees_A_small','trees_A_medium','trees_B_small','trees_B_medium','tree_single_A','tree_single_B','trees_A_large','trees_B_large'];
   for(let q=-RAD;q<=RAD;q++)for(let r=-RAD;r<=RAD;r++){
-    const d=dist(q,r);if(d>RAD||used.has(q+','+r))continue;
-    const x=rnd();
-    if(d===RAD){if(x<.35)deco(trees[4+(rnd()*2|0)],q,r,.8,(rnd()-.5)*.6,(rnd()-.5)*.6);else if(x<.55)deco('rock_single_'+'ABC'[rnd()*3|0],q,r,1.6,(rnd()-.5),(rnd()-.5));continue}
-    if(r<=-1&&x<.75)deco(trees[rnd()*4|0],q,r,.85);
-    else if(x<.3)deco(trees[rnd()*trees.length|0],q,r,.7,(rnd()-.5)*.5,(rnd()-.5)*.5);
+    const d=dist(q,r),k=key(q,r);if(d>RAD||road.has(k)||blocked.has(k)||taken.has(k))continue;
+    const p=hx(q,r),x=rnd(),j=()=>(rnd()-.5)*.6;
+    if(d===RAD){if(x<.3)deco(TREES[4+(rnd()*2|0)],p.x+j(),p.z+j(),.8);else if(x<.5)deco('rock_single_'+'ABCDE'[rnd()*5|0],p.x+j(),p.z+j(),1.8);continue}
+    if(nearPlot.has(k)){if(x<.25)deco('rock_single_'+'DE'[rnd()*2|0],p.x+j(),p.z+j(),1.6);else if(x<.4)deco('tree_single_'+'AB'[rnd()*2|0],p.x+j()*1.3,p.z+j()*1.3,.65);continue}
+    const west=p.x<-5,north=p.z<-5;
+    if(west&&x<.85)deco(TREES[rnd()*8|0],p.x,p.z,.9);
+    else if(north&&x<.7)deco(TREES[rnd()*8|0],p.x,p.z,.85);
+    else if(x<.42)deco(TREES[rnd()*6|0],p.x+j(),p.z+j(),.75);
+    else if(x<.58)deco(rnd()<.5?'hill_single_A':'hill_single_B',p.x,p.z,.8);
+    else if(x<.74){deco('rock_single_'+'ABCDE'[rnd()*5|0],p.x+j(),p.z+j(),1.5);deco('tree_single_'+'AB'[rnd()*2|0],p.x+j()*1.4,p.z+j()*1.4,.55)}
+    else if(x<.82)deco(['resource_lumber','crate_A_small','barrel'][rnd()*3|0],p.x+j(),p.z+j(),1.2);
   }
-  // town square: well + props
-  deco('b_well',0,0,1,0,0,.4);
-  [['barrel',.6,.5],['crate_A_big',-.6,.4],['sack',.4,-.6],['crate_A_small',-.4,-.5]].forEach(([n,x,z])=>deco(n,0,0,1.2,x,z));
-  deco('tent',0,1,1.4,.3,-.2);deco('pallet',0,1,1.6,-.5,.4);deco('resource_lumber',-1,0,1.3,0,.2);deco('wheelbarrow',1,-1,1.6,-.3,.2);deco('resource_stone',1,-1,1.4,.4,-.3);
+  // water plants around the shore
+  for(let k=0;k<26;k++){const a=rnd()*6.28,rr=12.2+rnd()*2.2;deco(rnd()<.5?'waterlily_A':'waterlily_B',Math.cos(a)*rr,Math.sin(a)*rr*.92+.4,1.4)}
   // harbour pier going south
   const pier=new THREE.Group();world.add(pier);
-  const base=hx(-2,4);pier.position.set(base.x-.2,0,base.z+.7);
+  const base=hx(-3,6);pier.position.set(base.x,0,base.z+.4);
   const postM=new THREE.MeshStandardMaterial({color:0x7a4a2a,roughness:.9});
   const plankM=[0xc8925a,0xb98450,0xd29c63].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.85}));
-  for(let k=0;k<18;k++){const p=new THREE.Mesh(new THREE.BoxGeometry(1.05,.07,.2),plankM[k%3]);p.position.set((rnd()-.5)*.04,-.02,-.4+k*.235);p.castShadow=p.receiveShadow=true;pier.add(p)}
-  for(const s of [-1,1]){const rail=new THREE.Mesh(new THREE.BoxGeometry(.07,.07,4.2),postM);rail.position.set(s*.5,.02,1.6);pier.add(rail)}
-  for(let k=0;k<5;k++)for(const s of [-1,1]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.06,.07,.7,8),postM);p.position.set(s*.5,-.2,k*1.0-.3);p.castShadow=true;pier.add(p)}
-  [['d_barrel_large',.3,2.6,.18],['d_crates_stacked',-.28,3.3,.16],['d_keg',.28,3.5,.14]].forEach(([n,x,z,s])=>{const o=get(n);o.scale.setScalar(s);o.position.set(x,0,z);pier.add(o)});
+  for(let k=0;k<22;k++){const p=new THREE.Mesh(new THREE.BoxGeometry(1.05,.07,.2),plankM[k%3]);p.position.set((rnd()-.5)*.04,-.02,-.4+k*.235);p.castShadow=p.receiveShadow=true;pier.add(p)}
+  for(const s of [-1,1]){const rail=new THREE.Mesh(new THREE.BoxGeometry(.07,.07,5.2),postM);rail.position.set(s*.5,.02,2.1);pier.add(rail)}
+  for(let k=0;k<6;k++)for(const s of [-1,1]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.06,.07,.7,8),postM);p.position.set(s*.5,-.2,k*1.0-.3);p.castShadow=true;pier.add(p)}
+  [['d_barrel_large',.3,3.4,.16],['d_crates_stacked',-.28,4.0,.15],['r_Food_Barrel_Fish',.3,1.2,.18],['t_rope_bundle_A',-.25,2.2,.3],['h_lantern_mini',.45,4.6,.9]].forEach(([n,x,z,s])=>{const o=get(n);o.scale.setScalar(s);o.position.set(x,0,z);o.rotation.y=rnd()*6;pier.add(o)});
   // little boats (built in code)
   function boat(col){
     const g=new THREE.Group();
@@ -472,38 +515,58 @@ async function startTown(){
     const trim=new THREE.Mesh(new THREE.BoxGeometry(2.0,.06,.06),new THREE.MeshStandardMaterial({color:col}));trim.position.set(.1,.1,.4);g.add(trim);const t2=trim.clone();t2.position.z=-.4;g.add(t2);
     const mast=new THREE.Mesh(new THREE.CylinderGeometry(.04,.05,1.8,8),postM);mast.position.set(0,.9,0);mast.castShadow=true;g.add(mast);
     const sg=new THREE.PlaneGeometry(1,1.2,4,4);const pa=sg.attributes.position;for(let i=0;i<pa.count;i++){pa.setZ(i,Math.sin((pa.getY(i)+.6)/1.2*Math.PI)*.18)}sg.computeVertexNormals();
-    const sail=new THREE.Mesh(sg,new THREE.MeshStandardMaterial({color:0xfff3dc,side:THREE.DoubleSide,roughness:.9}));sail.position.set(.45,1.05,0);sail.rotation.y=Math.PI/2*0+0.0;sail.castShadow=true;g.add(sail);
+    const sail=new THREE.Mesh(sg,new THREE.MeshStandardMaterial({color:0xfff3dc,side:THREE.DoubleSide,roughness:.9}));sail.position.set(.45,1.05,0);sail.castShadow=true;g.add(sail);
     g.scale.setScalar(.85);world.add(g);return g;
   }
-  const boats=[boat(0x3e78c8),boat(0xd8a020)];
-  boats[0].position.set(base.x+1.5,-.12,base.z+3.2);boats[0].rotation.y=-Math.PI/2;
-  boats[1].position.set(base.x-2.8,-.12,base.z+2.4);boats[1].rotation.y=.4;
+  const boats=[boat(0x3e78c8),boat(0xd8a020),boat(0xc8503a)];
+  boats[0].position.set(base.x+1.5,-.12,base.z+3.6);boats[0].rotation.y=-Math.PI/2;
+  boats[1].position.set(base.x-2.8,-.12,base.z+2.6);boats[1].rotation.y=.4;
+  boats[2].position.set(base.x+9,-.12,base.z-1.5);boats[2].rotation.y=-.9;
   // clouds hiding locked land to the east, with a lock badge
   const cloudsG=new THREE.Group();world.add(cloudsG);
   const cloudMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,transparent:true,opacity:.96});
   const clouds=[];
-  for(let k=0;k<9;k++){const c=get(rnd()<.5?'cloud_big':'cloud_small');c.traverse(m=>{if(m.isMesh){m.material=cloudMat;m.castShadow=false;m.receiveShadow=false}});
-    const a=-.6+k*.17;c.position.set(15+Math.cos(a)*3+rnd()*2,.3+rnd()*.8,-2+k*1.3+rnd());c.scale.setScalar(1.3+rnd()*.8);cloudsG.add(c);clouds.push(c)}
-  for(let k=0;k<6;k++){const c=get('cloud_small');c.traverse(m=>{if(m.isMesh){m.material=cloudMat;m.castShadow=false}});c.position.set(-16+rnd()*30,4+rnd()*2,-18-rnd()*6);c.scale.setScalar(1.5+rnd());cloudsG.add(c);clouds.push(c)}
-  const lockSpot=new THREE.Vector3(16,2.2,2);
+  for(let k=0;k<11;k++){const c=get(rnd()<.5?'cloud_big':'cloud_small');c.traverse(m=>{if(m.isMesh){m.material=cloudMat;m.castShadow=false;m.receiveShadow=false}});
+    const a=-.6+k*.15;c.position.set(21+Math.cos(a)*3+rnd()*2,.3+rnd()*.8,-4+k*1.3+rnd());c.scale.setScalar(1.5+rnd()*.9);cloudsG.add(c);clouds.push(c)}
+  for(let k=0;k<7;k++){const c=get('cloud_small');c.traverse(m=>{if(m.isMesh){m.material=cloudMat;m.castShadow=false}});c.position.set(-20+rnd()*40,4+rnd()*2,-22-rnd()*6);c.scale.setScalar(1.6+rnd());cloudsG.add(c);clouds.push(c)}
+  const lockSpot=new THREE.Vector3(22,2.4,2);
 
-  // plots
+  // plots: buildings face their door; yards fill up as they level
+  const YARD={
+    tavern:[['d_table_small_decorated_A',.17,1],['d_keg',.15,1],['d_barrel_small_stack',.14,1],['h_lantern_mini',.85,2],['d_stool',.28,2],['d_banner_thin_red',.12,3],['flag_red',2,3]],
+    market:[['crate_A_big',1.3,1],['r_Food_Crate_Large_Apples',.3,1],['sack',1.3,1],['r_Food_Barrel_Fish',.18,2],['tent',1.2,2],['d_box_stacked',.1,3],['flag_yellow',2,3]],
+    forge:[['weaponrack',1.3,1],['t_anvil',.3,1],['r_Iron_Bars_Stack_Small',.3,1],['resource_stone',1.3,2],['barrel',1.3,2],['d_torch_lit',.55,3],['flag_red',2,3]],
+    windmill:[['r_Food_Flour',.35,1],['sack',1.3,1],['wheelbarrow',1.4,1],['pallet',1.3,2],['crate_A_small',1.3,2],['flag_yellow',2,3]],
+    temple:[['h_lantern_decorated',.17,1],['h_lantern_decorated',.17,1],['d_banner_patternA_blue',.12,2],['bucket_water',1.3,2],['flag_blue',2,3]],
+    home1:[['r_Food_Barrel_Fish',.18,1],['t_rope_bundle_A',.35,1],['t_fishing_rod',.22,2],['bucket_water',1.3,2],['flag_blue',2,3]],
+    home2:[['r_Textiles_Stack_Large_Colored',.28,1],['barrel',1.2,1],['ladder',1.2,2],['crate_A_small',1.2,2],['flag_green',2,3]],
+    home3:[['crate_open',1.3,1],['barrel',1.2,1],['bucket_empty',1.3,2],['sack',1.2,2],['flag_green',2,3]],
+    mill:[['r_Wood_Log_Stack',.3,1],['resource_lumber',1.4,1],['trees_A_cut',.9,2],['tree_single_A_cut',.9,2],['wheelbarrow',1.3,3]],
+    roost:[['d_barrel_large',.15,1],['flag_red',2,2],['d_banner_patternA_blue',.12,3]],
+    tower:[['crate_long_A',1.3,1],['d_torch_lit',.55,2],['flag_blue',2,3]],
+    keep:[['flag_red',2.4,1],['flag_red',2.4,1],['d_banner_thin_red',.14,2],['target',1.3,2],['bucket_arrows',1.3,3],['weaponrack',1.3,3]],
+  };
+  const SLOTS=[75,-75,120,-120,160,-160,180].map(a=>a*Math.PI/180);
+  const PSCALE={keep:1.25,tower:1.45,roost:1.4};
   const plotObj={};
   function plotModel(p,lv){
-    const g=new THREE.Group();
+    const g=new THREE.Group(),sc=PSCALE[p.id]||1.6,inv=1/sc;
+    const put=(n,s,slot,r=.78)=>{const o=get(n);const a=SLOTS[slot%SLOTS.length];o.position.set(Math.sin(a)*r,0,Math.cos(a)*r);o.scale.setScalar(s*inv);o.rotation.y=a+Math.PI+(slot*1.7%1-.5);g.add(o);return o};
     if(lv===0){
       if(p.id==='keep'){const a=get('building_destroyed');a.scale.setScalar(1.6);g.add(a);const s=get('building_scaffolding');s.scale.setScalar(1.1);s.position.set(.3,0,.2);g.add(s)}
       else if(p.id.startsWith('home')){g.add(get('building_stage_B'))}
       else if(p.id==='tower'){g.add(get('building_stage_A'));const s=get('building_scaffolding');s.scale.setScalar(.7);g.add(s)}
       else g.add(get('building_destroyed'));
+      put('d_rubble_half',.13,2,.7);put('resource_stone',1.3,3,.8);const b=put('barrel',1.2,4,.75);b.rotation.z=1.5;b.position.y=.12*inv;put('resource_lumber',1.2,5,.8);
     }else{
       const b=get(p.m);g.add(b);
       if(p.id==='roost'){const top=new THREE.Box3().setFromObject(b).max.y;const nm=new THREE.MeshStandardMaterial({color:0x8a5a32,roughness:1});
         const nest=new THREE.Mesh(new THREE.TorusGeometry(.42,.13,8,22),nm);nest.rotation.x=Math.PI/2;nest.position.y=top+.05;g.add(nest);
         for(let k=0;k<12;k++){const st=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,.5,4),nm);const a=k/12*6.28;st.position.set(Math.cos(a)*.42,top+.12,Math.sin(a)*.42);st.rotation.set(Math.random(),a,1.3);g.add(st)}
         const ec=[0xe8622c,0x2f9bd6,0xf2b632];for(let k=0;k<lv;k++){const e=new THREE.Mesh(new THREE.SphereGeometry(.14,16,12),new THREE.MeshStandardMaterial({color:ec[k],roughness:.4}));e.scale.y=1.3;e.position.set(Math.cos(k*2.1)*.15,top+.15,Math.sin(k*2.1)*.15);g.add(e)}}
-      if(lv>=2){[['barrel',.75,.55],['crate_A_big',-.8,.5],['sack',.7,-.6]].forEach(([n,x,z])=>{const o=get(n);o.scale.setScalar(1.3);o.position.set(x,0,z);g.add(o)})}
-      if(lv>=3){const f=get('flag_red');f.scale.setScalar(2);f.position.set(-.75,0,-.55);g.add(f);const f2=get('flag_red');f2.scale.setScalar(2);f2.position.set(.8,0,-.4);g.add(f2)}
+      (YARD[p.id]||[]).forEach(([n,s,min],i)=>{if(lv>=min)put(n,s,i,n.startsWith('flag')?.62:.8)});
+      // a wreath on the door for the season
+      if(lv>=1&&!['keep','tower','roost','windmill','mill'].includes(p.id)){const w=get('h_wreath');w.scale.setScalar(.13);const bb=new THREE.Box3().setFromObject(b);w.position.set(0,bb.max.y*.42,bb.max.z+.02);g.add(w)}
     }
     return g;
   }
@@ -511,8 +574,9 @@ async function startTown(){
   function setPlot(p,anim){
     const old=plotObj[p.id];
     const lv=peek?3:S.plots[p.id];
-    const g=plotModel(p,lv);g.position.copy(hx(p.q,p.r));g.rotation.y=p.id==='keep'?0:(p.q>0?-.5:.5);
-    g.scale.setScalar(1.3);g.userData.base=1.3;g.userData.plot=p;g.traverse(m=>{if(m.isMesh)m.userData.plot=p});
+    const g=plotModel(p,lv);g.position.copy(hx(p.q,p.r));
+    const d=door[p.id],dv=hx(d.q-p.q,d.r-p.r);g.rotation.y=Math.atan2(dv.x,dv.z);
+    const sc=PSCALE[p.id]||1.6;g.scale.setScalar(sc);g.userData.base=sc;g.userData.plot=p;g.traverse(m=>{if(m.isMesh)m.userData.plot=p});
     world.add(g);plotObj[p.id]=g;
     if(old){world.remove(old)}
     if(anim){g.scale.setScalar(.01);g.userData.grow=0}
@@ -525,9 +589,9 @@ async function startTown(){
   function dust(at){for(let k=0;k<14;k++){const m=new THREE.Mesh(new THREE.IcosahedronGeometry(.18+rnd()*.15,0),puffMat.clone());const a=rnd()*6.28;m.position.copy(at).add(new THREE.Vector3(Math.cos(a)*.6,.1,Math.sin(a)*.6));m.userData.v=new THREE.Vector3(Math.cos(a)*1.4,1.2+rnd(),Math.sin(a)*1.4);m.userData.t=0;world.add(m);puffs.push(m)}}
 
   // camera rig: pan + pinch zoom
-  const rig={tx:0,tz:1.6,dist:30,az:0.0,el:0.78};
+  const rig={tx:0,tz:2,dist:30,az:0.0,el:0.8};
   const goal={...rig};
-  function fitDist(){const a=wrap.clientWidth/wrap.clientHeight;return a<1?Math.min(56,22.5/Math.max(a,.4)):25}
+  function fitDist(){const a=wrap.clientWidth/wrap.clientHeight;return a<1?Math.min(50,19.5/Math.max(a,.4)):22}
   goal.dist=rig.dist=fitDist();
   function applyCam(){
     const x=rig.tx+Math.sin(rig.az)*Math.cos(rig.el)*rig.dist, z=rig.tz+Math.cos(rig.az)*Math.cos(rig.el)*rig.dist, y=Math.sin(rig.el)*rig.dist;
@@ -539,7 +603,7 @@ async function startTown(){
   let wasPortrait=wrap.clientWidth<wrap.clientHeight,lastW=0,lastH=0;
   function townResize(){const w=wrap.clientWidth,h=wrap.clientHeight;if(w===lastW&&h===lastH)return;lastW=w;lastH=h;resize();
     const por=w<h,f=fitDist();
-    if(por!==wasPortrait){wasPortrait=por;goal.dist=rig.dist=f;goal.tx=rig.tx=0;goal.tz=rig.tz=1.6}
+    if(por!==wasPortrait){wasPortrait=por;goal.dist=rig.dist=f;goal.tx=rig.tx=0;goal.tz=rig.tz=2}
     else goal.dist=Math.min(Math.max(goal.dist,f*.45),f*1.1)}
   const ptrs=new Map();let pinch0=0,dist0=0,tapStart=null;
   wrap.addEventListener('pointerdown',e=>{wrap.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -547,7 +611,7 @@ async function startTown(){
     if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y);dist0=goal.dist;tapStart=null}});
   wrap.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;
     if(ptrs.size===1){const dx=e.clientX-p.x,dy=e.clientY-p.y;const k=goal.dist/wrap.clientHeight*1.1;
-      goal.tx-=dx*k;goal.tz-=dy*k/Math.sin(rig.el);goal.tx=Math.max(-12,Math.min(16,goal.tx));goal.tz=Math.max(-9,Math.min(12,goal.tz));
+      goal.tx-=dx*k;goal.tz-=dy*k/Math.sin(rig.el);goal.tx=Math.max(-15,Math.min(22,goal.tx));goal.tz=Math.max(-12,Math.min(15,goal.tz));
       if(tapStart&&Math.hypot(e.clientX-tapStart.x,e.clientY-tapStart.y)>10)tapStart=null}
     p.x=e.clientX;p.y=e.clientY;
     if(ptrs.size===2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);const f=fitDist();goal.dist=Math.max(f*.4,Math.min(f*1.1,dist0*pinch0/d))}});
