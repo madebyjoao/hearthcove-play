@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import * as R from './rules.js?v=3bfa39a370';
-import {LOOK,STYLE_NAMES} from './rooms.js?v=3bfa39a370';
+import * as R from './rules.js?v=0dda7ef998';
+import {LOOK,STYLE_NAMES} from './rooms.js?v=0dda7ef998';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;
-const VERSION='0.5.2';
+const VERSION='0.5.3';
 const SAVE='hearthcove-preview-v1'; // keep this key: saves must survive updates
 $('ver').textContent='v'+VERSION;
 const {CH,GEN,PLOTS,COLS,ROWS}=R;
@@ -361,7 +361,7 @@ $('shX').onclick=closeSheet;
 async function townBuffer(){
   const bar=$('lbar');
   try{
-    const r=await fetch('assets/town.glb');if(!r.ok)throw 0;
+    const r=await fetch('assets/town.glb?v=138ea14769');if(!r.ok)throw 0;
     const total=+r.headers.get('content-length')||0;
     if(!r.body||!total){bar.style.width='70%';return await r.arrayBuffer()}
     const rd=r.body.getReader(),parts=[];let got=0;
@@ -373,7 +373,7 @@ async function townBuffer(){
   }
 }
 async function extraBuffer(){
-  try{const r=await fetch('assets/extra.glb');if(!r.ok)throw 0;return await r.arrayBuffer()}
+  try{const r=await fetch('assets/extra.glb?v=a171a6690a');if(!r.ok)throw 0;return await r.arrayBuffer()}
   catch(e){await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='assets/extra.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});return b64ToBuf(window.EXTRA_GLB)}
 }
 function b64ToBuf(b){const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer}
@@ -723,7 +723,7 @@ async function startTown(){
   const HIDE=['1H','2H','Shield','Knife','Throwable','Crossbow','Spellbook','Wand','Staff','Axe'];
   const clipFor=(o,name)=>clips.filter(a=>a.name===name).find(a=>o.getObjectByName(a.tracks[0].name.split('.')[0]));
   const LINES=['Lovely day for fishing!','The inn smells of stew again.','Have you seen the dragons? Wonderful!','The keep on the hill looks spooky.','I heard the market has fresh apples.','Mind the gulls, they steal biscuits!','Happy winter festival!','The storm took my roof, but look at it now.','Mirel says the stars are restless.','My feet are tired from all this walking.'];
-  const VILLAGERS=[['chr_w_Barbarian','Bram'],['chr_w_Knight','Sir Aldo'],['chr_w_Mage','Mirel'],['chr_w_Rogue_Hooded','Fen'],['chr_w_Rogue','Wren'],['chr_w_Barbarian','Tobin'],['chr_w_Rogue','Ivy']];
+  const VILLAGERS=[['chr_w_Barbarian','Bram'],['chr_w_Knight','Sir Aldo'],['chr_w_Mage','Mirel'],['chr_w_Rogue_Hooded','Fen'],['chr_w_Rogue','Wren'],['chr_w_Barbarian','Tobin'],['chr_w_Rogue','Ivy'],['chr_w_Mage','Old Nell'],['chr_w_Knight','Pip']];
   const roadList=[...road].filter(k=>k!=='0,0');
   const plotKeys=new Set(PLOTS.map(p=>key(p.q,p.r)));
   const walkers=[],walkPick=[];
@@ -731,18 +731,19 @@ async function startTown(){
   VILLAGERS.forEach(([m,name],i)=>{
     if(!lib[m])return;const o=cloneSkinned(lib[m]);
     o.traverse(c=>{if(c.isMesh){c.castShadow=true;if(HIDE.some(h=>c.name.includes(h)))c.visible=false;if(c.visible){c.userData.walker=name;walkPick.push(c)}}});
-    o.scale.setScalar(.46);world.add(o);
+    o.scale.setScalar(.5);world.add(o);
     const mx=new THREE.AnimationMixer(o);const wc=clipFor(o,'Walking_A'),ic=clipFor(o,'Idle'),cc=clipFor(o,'Cheer');
     const walk=wc&&mx.clipAction(wc),idle=ic&&mx.clipAction(ic),cheer=cc&&mx.clipAction(cc);walk&&walk.play();idle&&(idle.play(),idle.weight=0);
-    const start=roadList[(i*7+3)%roadList.length];
-    const w={o,mx,walk,idle,cheer,name,from:start,to:start,prev:null,t:1,wait:Math.random()*2,spd:.55+Math.random()*.15,side:(i%2?.28:-.28)};
+    const start=roadList[Math.floor((i+.5)*roadList.length/VILLAGERS.length)%roadList.length];
+    const w={o,mx,walk,idle,cheer,name,from:start,to:start,prev:null,t:1,wait:Math.random()*.6,spd:.85+Math.random()*.2,side:(i%2?.28:-.28)};
+    if(walk)walk.timeScale=w.spd/.7;
     o.position.copy(hx(...kq(start)));walkers.push(w);
   });
   function setWalking(w,on){if(!w.walk||!w.idle)return;w.walk.weight=on?1:0;w.idle.weight=on?0:1}
   function nextHex(w){
     const [q,r]=kq(w.to),ns=[...(links.get(w.to)||[])].map(i=>key(q+DIRS[i][0],r+DIRS[i][1]));
     const roadN=ns.filter(k=>!plotKeys.has(k)),plotN=ns.filter(k=>plotKeys.has(k));
-    if(plotN.length&&!w.visited&&Math.random()<.4){w.visited=true;w.wait=2+Math.random()*4;w.face=hx(...kq(plotN[0]));setWalking(w,false);return}
+    if(plotN.length&&!w.visited&&Math.random()<.25){w.visited=true;w.wait=1.5+Math.random()*2;w.face=hx(...kq(plotN[0]));setWalking(w,false);return}
     w.visited=false;let opts=roadN.filter(k=>k!==w.prev);if(!opts.length)opts=roadN;
     if(!opts.length){w.wait=3;setWalking(w,false);return}
     const n=opts[Math.floor(Math.random()*opts.length)];w.prev=w.to;w.from=w.to;w.to=n;w.t=0;
@@ -806,7 +807,7 @@ async function startTown(){
   }
   function stepLife(dt,t){
     stepWalkers(dt);stepGulls(t);stepSmoke(dt);stepFish(dt);
-    const a=t*.045;sailer.position.set(Math.cos(a)*17,-.12+Math.sin(t*1.3)*.05,Math.sin(a)*15+1);sailer.rotation.y=-a;sailer.rotation.z=Math.sin(t*1.1)*.06;
+    const a=t*.045;sailer.position.set(Math.cos(a)*17,-.12+Math.sin(t*1.3)*.05,Math.sin(a)*15+1);sailer.rotation.y=Math.atan2(-15*Math.cos(a),-17*Math.sin(a));sailer.rotation.z=Math.sin(t*1.1)*.06;
     const f=fan();if(f)f.rotation.z+=dt*1.2;
   }
   // ---------- interiors: decorate rooms inside buildings ----------
@@ -818,7 +819,7 @@ async function startTown(){
   let ilib=null;
   async function loadInterior(){
     if(ilib)return;
-    let buf;try{const r=await fetch('assets/interior.glb');if(!r.ok)throw 0;buf=await r.arrayBuffer()}
+    let buf;try{const r=await fetch('assets/interior.glb?v=5d8287e8b6');if(!r.ok)throw 0;buf=await r.arrayBuffer()}
     catch(e){await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='assets/interior.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});buf=b64ToBuf(window.INTERIOR_GLB)}
     const g=await new GLTFLoader().parseAsync(buf,'');ilib={_anims:g.animations};
     g.scene.children.forEach(c=>{ilib[c.name]=c;c.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}})});
@@ -1147,7 +1148,7 @@ async function startTown(){
     RD.render(scene,cam);placeMarks();
   }
   frame();
-  town={inside:()=>inside,enter:enterBuilding,exit:exitRoom,pick:s=>openPick(s),buy:s=>buy(s),resize:townResize,open:id=>openPlot(PLOTS.find(p=>p.id===id)),refresh(){buildMarks();resize()},dragons,life:()=>({walkers:walkers.map(w=>[w.name,+w.o.position.x.toFixed(1),+w.o.position.z.toFixed(1)]),gulls:gulls.length,boat:[+sailer.position.x.toFixed(1),+sailer.position.z.toFixed(1)],puffs:puffsS.length,fan:!!fan()}),reopen(){if(openP&&sheet.classList.contains('on'))openPlot(openP)}};
+  town={inside:()=>inside,enter:enterBuilding,exit:exitRoom,pick:s=>openPick(s),buy:s=>buy(s),resize:townResize,open:id=>openPlot(PLOTS.find(p=>p.id===id)),refresh(){buildMarks();resize()},dragons,life:()=>({walkers:walkers.map(w=>[w.name,+w.o.position.x.toFixed(1),+w.o.position.z.toFixed(1)]),gulls:gulls.length,boat:[+sailer.position.x.toFixed(1),+sailer.position.z.toFixed(1)],head:(()=>{const d=new THREE.Vector3(1,0,0).applyQuaternion(sailer.quaternion);return [+d.x.toFixed(2),+d.z.toFixed(2)]})(),puffs:puffsS.length,fan:!!fan()}),reopen(){if(openP&&sheet.classList.contains('on'))openPlot(openP)}};
   window.__town={RD,scene,cam,rig,goal};
   $('lbar').style.width='100%';setTimeout(()=>$('loading').remove(),150);
 }
