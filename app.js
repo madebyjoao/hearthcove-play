@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import * as R from './rules.js?v=0dda7ef998';
-import {LOOK,STYLE_NAMES} from './rooms.js?v=0dda7ef998';
+import * as R from './rules.js?v=8afc1610ff';
+import {LOOK,STYLE_NAMES} from './rooms.js?v=8afc1610ff';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;
-const VERSION='0.5.3';
+const VERSION='0.5.4';
 const SAVE='hearthcove-preview-v1'; // keep this key: saves must survive updates
 $('ver').textContent='v'+VERSION;
 const {CH,GEN,PLOTS,COLS,ROWS}=R;
@@ -514,9 +514,14 @@ async function startTown(){
     const ins=new THREE.Shape();ins.moveTo(-.85,-.24);ins.lineTo(.45,-.24);ins.quadraticCurveTo(1,-.05,1.05,0);ins.quadraticCurveTo(1,.05,.45,.24);ins.lineTo(-.85,.24);ins.closePath();
     const deck=new THREE.Mesh(new THREE.ShapeGeometry(ins),new THREE.MeshStandardMaterial({color:0xd9a36a,roughness:.9}));deck.rotation.x=-Math.PI/2;deck.position.y=.21;g.add(deck);
     const trim=new THREE.Mesh(new THREE.BoxGeometry(2.0,.06,.06),new THREE.MeshStandardMaterial({color:col}));trim.position.set(.1,.1,.4);g.add(trim);const t2=trim.clone();t2.position.z=-.4;g.add(t2);
-    const mast=new THREE.Mesh(new THREE.CylinderGeometry(.04,.05,1.8,8),postM);mast.position.set(0,.9,0);mast.castShadow=true;g.add(mast);
+    const mast=new THREE.Mesh(new THREE.CylinderGeometry(.04,.05,1.8,8),postM);mast.position.set(.3,.9,0);mast.castShadow=true;g.add(mast);
     const sg=new THREE.PlaneGeometry(1,1.2,4,4);const pa=sg.attributes.position;for(let i=0;i<pa.count;i++){pa.setZ(i,Math.sin((pa.getY(i)+.6)/1.2*Math.PI)*.18)}sg.computeVertexNormals();
-    const sail=new THREE.Mesh(sg,new THREE.MeshStandardMaterial({color:0xfff3dc,side:THREE.DoubleSide,roughness:.9}));sail.position.set(.45,1.05,0);sail.castShadow=true;g.add(sail);
+    const sail=new THREE.Mesh(sg,new THREE.MeshStandardMaterial({color:0xfff3dc,side:THREE.DoubleSide,roughness:.9}));sail.position.set(-.22,1.05,0);sail.castShadow=true;g.add(sail);
+    const boom=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,1.1,6),postM);boom.rotation.z=Math.PI/2;boom.position.set(-.22,.42,0);g.add(boom);
+    const jg=new THREE.BufferGeometry();jg.setAttribute('position',new THREE.Float32BufferAttribute([.34,1.75,0, .34,.35,0, 1.25,.3,0],3));jg.computeVertexNormals();
+    const jib=new THREE.Mesh(jg,sail.material);jib.castShadow=true;g.add(jib);
+    const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.Float32BufferAttribute([.3,1.82,0, .3,1.64,0, -.25,1.73,0],3));pg.computeVertexNormals();
+    g.add(new THREE.Mesh(pg,new THREE.MeshStandardMaterial({color:col,side:THREE.DoubleSide})));
     g.scale.setScalar(.85);world.add(g);return g;
   }
   const boats=[boat(0x3e78c8),boat(0xd8a020),boat(0xc8503a)];
@@ -731,12 +736,12 @@ async function startTown(){
   VILLAGERS.forEach(([m,name],i)=>{
     if(!lib[m])return;const o=cloneSkinned(lib[m]);
     o.traverse(c=>{if(c.isMesh){c.castShadow=true;if(HIDE.some(h=>c.name.includes(h)))c.visible=false;if(c.visible){c.userData.walker=name;walkPick.push(c)}}});
-    o.scale.setScalar(.5);world.add(o);
+    o.scale.setScalar(.28);world.add(o);
     const mx=new THREE.AnimationMixer(o);const wc=clipFor(o,'Walking_A'),ic=clipFor(o,'Idle'),cc=clipFor(o,'Cheer');
     const walk=wc&&mx.clipAction(wc),idle=ic&&mx.clipAction(ic),cheer=cc&&mx.clipAction(cc);walk&&walk.play();idle&&(idle.play(),idle.weight=0);
     const start=roadList[Math.floor((i+.5)*roadList.length/VILLAGERS.length)%roadList.length];
-    const w={o,mx,walk,idle,cheer,name,from:start,to:start,prev:null,t:1,wait:Math.random()*.6,spd:.85+Math.random()*.2,side:(i%2?.28:-.28)};
-    if(walk)walk.timeScale=w.spd/.7;
+    const w={o,mx,walk,idle,cheer,name,from:start,to:start,prev:null,t:1,wait:Math.random()*.6,spd:.45+Math.random()*.1,side:(i%2?.22:-.22)};
+    if(walk)walk.timeScale=w.spd/.4;
     o.position.copy(hx(...kq(start)));walkers.push(w);
   });
   function setWalking(w,on){if(!w.walk||!w.idle)return;w.walk.weight=on?1:0;w.idle.weight=on?0:1}
@@ -771,7 +776,7 @@ async function startTown(){
       const op=new THREE.Group();op.position.x=s*.3;op.rotation.z=-s*.55;piv.add(op);
       const ow=new THREE.Mesh(new THREE.BoxGeometry(.26,.02,.12),gullM);ow.position.x=s*.13;op.add(ow);
       const tip=new THREE.Mesh(new THREE.BoxGeometry(.1,.021,.09),tipM);tip.position.x=s*.3;op.add(tip);g.add(piv);wings.push([piv,s])}
-    g.scale.setScalar(.75);world.add(g);return {g,wings};
+    g.scale.setScalar(.6);world.add(g);return {g,wings};
   }
   const gulls=[...Array(9)].map((_,i)=>({...gull(),c:[[-2,3],[6,-4],[-8,8]][i%3],r:4+i%3*2.2+Math.random(),h:3.6+Math.random()*1.8,sp:(.25+Math.random()*.15)*(i%2?1:-1),ph:Math.random()*6.3,fl:Math.random()*6}));
   function stepGulls(t){for(const b of gulls){const a=t*b.sp+b.ph;const x=b.c[0]+Math.cos(a)*b.r,z=b.c[1]+Math.sin(a)*b.r*.8;
@@ -805,7 +810,14 @@ async function startTown(){
     if(fish.t>4+Math.random()*.02){const a=Math.random()*6.283,r=13+Math.random()*3;fish={t:0,x:Math.cos(a)*r,z:Math.sin(a)*r*.92,a:Math.random()*6.283}}
     const k=fish.t;fishG.visible=k>=0&&k<=1.1;if(fishG.visible){const s=k/1.1;fishG.position.set(fish.x+Math.sin(fish.a)*(s-.5)*1.8,-.2+Math.sin(s*Math.PI)*1.1,fish.z+Math.cos(fish.a)*(s-.5)*1.8);fishG.rotation.set(-(s-.5)*2.4,fish.a,0)}
   }
+  const wakeM=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,depthWrite:false});const wakes=[];let wakeT=0;
+  function stepWake(dt){
+    wakeT-=dt;if(wakeT<=0){wakeT=.18;const back=new THREE.Vector3(-1.05,0,0).applyQuaternion(sailer.quaternion);
+      const m=new THREE.Mesh(new THREE.RingGeometry(.12,.2,20),wakeM.clone());m.rotation.x=-Math.PI/2;m.position.set(sailer.position.x+back.x,-.16,sailer.position.z+back.z);m.userData.t=0;world.add(m);wakes.push(m)}
+    for(let i=wakes.length-1;i>=0;i--){const m=wakes[i];m.userData.t+=dt;const k=m.userData.t;m.scale.setScalar(1+k*2.2);m.material.opacity=Math.max(0,.7-k*.32);if(k>2.2){world.remove(m);wakes.splice(i,1)}}
+  }
   function stepLife(dt,t){
+    stepWake(dt);
     stepWalkers(dt);stepGulls(t);stepSmoke(dt);stepFish(dt);
     const a=t*.045;sailer.position.set(Math.cos(a)*17,-.12+Math.sin(t*1.3)*.05,Math.sin(a)*15+1);sailer.rotation.y=Math.atan2(-15*Math.cos(a),-17*Math.sin(a));sailer.rotation.z=Math.sin(t*1.1)*.06;
     const f=fan();if(f)f.rotation.z+=dt*1.2;
@@ -1149,7 +1161,7 @@ async function startTown(){
   }
   frame();
   town={inside:()=>inside,enter:enterBuilding,exit:exitRoom,pick:s=>openPick(s),buy:s=>buy(s),resize:townResize,open:id=>openPlot(PLOTS.find(p=>p.id===id)),refresh(){buildMarks();resize()},dragons,life:()=>({walkers:walkers.map(w=>[w.name,+w.o.position.x.toFixed(1),+w.o.position.z.toFixed(1)]),gulls:gulls.length,boat:[+sailer.position.x.toFixed(1),+sailer.position.z.toFixed(1)],head:(()=>{const d=new THREE.Vector3(1,0,0).applyQuaternion(sailer.quaternion);return [+d.x.toFixed(2),+d.z.toFixed(2)]})(),puffs:puffsS.length,fan:!!fan()}),reopen(){if(openP&&sheet.classList.contains('on'))openPlot(openP)}};
-  window.__town={RD,scene,cam,rig,goal};
+  window.__town={RD,scene,cam,rig,goal,boats};
   $('lbar').style.width='100%';setTimeout(()=>$('loading').remove(),150);
 }
 
