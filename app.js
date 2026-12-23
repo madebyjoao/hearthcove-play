@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import * as R from './rules.js?v=1cb883ea5f';
-import {LOOK,STYLE_NAMES} from './rooms.js?v=1cb883ea5f';
+import * as R from './rules.js?v=3378ccafbc';
+import {LOOK,STYLE_NAMES} from './rooms.js?v=3378ccafbc';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;
-const VERSION='0.6.0';
+const VERSION='0.6.1';
 const SAVE='hearthcove-preview-v1'; // keep this key: saves must survive updates
 $('ver').textContent='v'+VERSION;
 if(navigator.standalone)document.documentElement.classList.add('sa');
@@ -77,6 +77,7 @@ $('modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.close
 let tT;
 function toast(html,ms=1400){const t=$('toast');t.innerHTML=html;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),ms)}
 function burst(x,y,size){
+  const fl=document.createElement('div');fl.className='fx flash';fl.style.cssText=`left:${x}px;top:${y}px;width:${size*1.3}px;height:${size*1.3}px`;document.body.appendChild(fl);setTimeout(()=>fl.remove(),550);
   const b=document.createElement('div');b.className='fx burst';b.style.cssText=`left:${x}px;top:${y}px;width:${size}px;height:${size}px`;document.body.appendChild(b);setTimeout(()=>b.remove(),500);
   for(let i=0;i<8;i++){const s=document.createElement('div');s.className='fx spark';const a=i/8*Math.PI*2,d=size*.7;
    s.style.cssText=`left:${x-5}px;top:${y-5}px;--dx:${Math.cos(a)*d}px;--dy:${Math.sin(a)*d}px`;document.body.appendChild(s);setTimeout(()=>s.remove(),650)}
@@ -144,6 +145,8 @@ let tipN=0;
 function clearInfo(){$('infTx').innerHTML=`<b>Hearthcove</b>${TIPS[tipN++%TIPS.length]}`}
 // clearing the selection also clears the bar, so it never shows an item that is gone
 function select(i){if(sel>=0)cells[sel].classList.remove('sel');sel=i;if(i>=0&&S.board[i]){cells[i].classList.add('sel');showInfo(S.board[i])}else{sel=-1;clearInfo()}}
+function flyOut(i,j){const el=items[j];if(!el||!el.animate)return;const a=cells[i].getBoundingClientRect(),b=cells[j].getBoundingClientRect();
+  const dx=a.left-b.left,dy=a.top-b.top;el.animate([{transform:`translate(${dx}px,${dy}px) scale(.35)`,offset:0},{transform:`translate(${dx*.5}px,${dy*.5-26}px) scale(.8)`,offset:.45},{transform:'translate(0,0) scale(1.14)',offset:.78},{transform:'none'}],{duration:420,easing:'ease-out'})}
 function popItem(i){if(!items[i])return;items[i].classList.remove('pop');void items[i].offsetWidth;items[i].classList.add('pop')}
 function shake(i){if(!items[i])return;items[i].classList.remove('shake');void items[i].offsetWidth;items[i].classList.add('shake')}
 
@@ -154,7 +157,7 @@ function tapCell(i){
     const j=nearestEmpty(i);if(j<0){toast('<div class="t tt">Board is full</div><div class="s tt">Burn or store something</div>');shake(i);return}
     S.energy--;
     const d=R.genDrop(c,Math.random,S);S.board[j]=d;discover(d.k,d.t,false);if(CH[d.k].dragon&&d.t===0)toast(`<img src="${icon(d)}" alt=""><div class="t tt">A dragon egg!</div><div class="s tt">Merge two to hatch it</div>`,1600);
-    popItem(i);drawItem(j,'pop');hud();select(i);after();return;
+    popItem(i);drawItem(j);flyOut(i,j);hud();select(i);after();return;
   }
   if(c.s){select(i);return}
   select(i);
@@ -1244,7 +1247,7 @@ async function startTown(){
 /* boot */
 S=load();
 hud();drawOrders();
-window.__S=()=>S;window.__hc={town:()=>town,openBook,sendToRoost,placeGifts,showView,after,drawBoard};
+window.__S=()=>S;window.__hc={town:()=>town,tapCell,openBook,sendToRoost,placeGifts,showView,after,drawBoard};
 startTown().catch(e=>{$('lmsg').textContent='Could not load: '+e.message;console.error(e)});
 if(location.hash==='#board')showView('board');
 }
