@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import * as R from './rules.js?v=3378ccafbc';
-import {LOOK,STYLE_NAMES} from './rooms.js?v=3378ccafbc';
+import * as R from './rules.js?v=d72cf475d3';
+import {LOOK,STYLE_NAMES} from './rooms.js?v=d72cf475d3';
+import {buildHouse,HOUSES} from './houses.js?v=d72cf475d3';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;
-const VERSION='0.6.1';
+const VERSION='0.7.0';
 const SAVE='hearthcove-preview-v1'; // keep this key: saves must survive updates
 $('ver').textContent='v'+VERSION;
 if(navigator.standalone)document.documentElement.classList.add('sa');
@@ -386,10 +387,11 @@ async function townBuffer(){
     bar.style.width='80%';return b64ToBuf(window.TOWN_GLB);
   }
 }
-async function extraBuffer(){
-  try{const r=await fetch('assets/extra.glb?v=a171a6690a');if(!r.ok)throw 0;return await r.arrayBuffer()}
-  catch(e){await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='assets/extra.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});return b64ToBuf(window.EXTRA_GLB)}
+async function glbBuffer(f,v){
+  try{const r=await fetch('assets/'+f+'.glb');if(!r.ok)throw 0;return await r.arrayBuffer()}
+  catch(e){await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='assets/'+f+'.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});return b64ToBuf(window[v])}
 }
+const extraBuffer=()=>glbBuffer('extra','EXTRA_GLB');
 function b64ToBuf(b){const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer}
 async function startTown(){
   $('lmsg').textContent='Building the town…';
@@ -399,6 +401,10 @@ async function startTown(){
   const ex=await new GLTFLoader().parseAsync(await extraBuffer(),'');
   ex.scene.children.forEach(c=>{lib[c.name]=c;c.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}})});
   const get=n=>{const o=lib[n].clone(true);o.position.set(0,0,0);return o};
+  // the house kit (Quaternius Medieval Village MegaKit): buildings are built from it, in town and inside
+  const hk=await new GLTFLoader().parseAsync(await glbBuffer('house','HOUSE_GLB'),'');
+  const klib={};hk.scene.children.forEach(c=>{klib[c.name]=c;c.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}})});
+  const kget=n=>{const s=klib[n];if(!s){console.warn('kit missing',n);return null}const o=s.clone(true);o.position.set(0,0,0);return o};
 
   const wrap=$('town');
   const RD=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
@@ -633,6 +639,7 @@ async function startTown(){
   };
   const SLOTS=[75,-75,120,-120,160,-160,180].map(a=>a*Math.PI/180);
   const PSCALE={keep:1.25,tower:1.45,roost:1.4};
+  const HSCALE=.105;   // kit houses: 12 kit units wide -> about one hex
   const plotObj={};
   function plotModel(p,lv){
     const g=new THREE.Group(),sc=PSCALE[p.id]||1.6,inv=1/sc;
@@ -644,7 +651,7 @@ async function startTown(){
       else g.add(get('building_destroyed'));
       put('d_rubble_half',.13,2,.7);put('resource_stone',1.3,3,.8);const b=put('barrel',1.2,4,.75);b.rotation.z=1.5;b.position.y=.12*inv;put('resource_lumber',1.2,5,.8);
     }else{
-      const b=get(p.m);g.add(b);
+      let b;if(HOUSES[p.id]){b=buildHouse(THREE,HOUSES[p.id],kget);b.scale.setScalar(HSCALE);}else b=get(p.m);g.add(b);
       if(p.id==='roost'){const top=new THREE.Box3().setFromObject(b).max.y;const nm=new THREE.MeshStandardMaterial({color:0x8a5a32,roughness:1});
         const nest=new THREE.Mesh(new THREE.TorusGeometry(.42,.13,8,22),nm);nest.rotation.x=Math.PI/2;nest.position.y=top+.05;g.add(nest);
         for(let k=0;k<12;k++){const st=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,.5,4),nm);const a=k/12*6.28;st.position.set(Math.cos(a)*.42,top+.12,Math.sin(a)*.42);st.rotation.set(Math.random(),a,1.3);g.add(st)}
@@ -661,6 +668,8 @@ async function startTown(){
     const lv=peek?3:S.plots[p.id];
     const g=plotModel(p,lv);g.position.copy(hx(p.q,p.r));
     const d=door[p.id],dv=hx(d.q-p.q,d.r-p.r);g.rotation.y=Math.atan2(dv.x,dv.z);
+    // kit houses keep their front towards the camera, turned at most 45° towards their door
+    if(HOUSES[p.id]&&lv>=1){const a=Math.atan2(dv.x,dv.z);g.rotation.y=Math.max(-.8,Math.min(.8,Math.atan2(Math.sin(a),Math.max(.15,Math.cos(a)))))}
     const sc=PSCALE[p.id]||1.6;g.scale.setScalar(sc);g.userData.base=sc;g.userData.plot=p;g.traverse(m=>{if(m.isMesh)m.userData.plot=p});
     world.add(g);plotObj[p.id]=g;
     if(old){world.remove(old)}
@@ -1101,70 +1110,200 @@ async function startTown(){
         for(const dx of [-.4,.4]){const pin=new THREE.Mesh(new THREE.BoxGeometry(.05,.14,.05),wd);pin.position.set(-.1+k*1.2+dx,3.25,-3.78);g.add(pin)}});
       return g},
   };
-  // room state
-  const roomRoot=new THREE.Group();rScene.add(roomRoot);
-  let inside=null,spotG={},floorM=null,wallM=[],villager=null,fireFX=[];
+  // ---------- dollhouse: the whole building, cut open, with every room in place ----------
+  // House specs are in kit units; inside we scale by K so a 6x6 block has a 10x10 room (walls at ±5).
+  const KS=10/5.2,STH=3*KS;                       // scale, storey height inside
+  const houseRoot=new THREE.Group();rScene.add(houseRoot);
+  const roomRoot=new THREE.Group();houseRoot.add(roomRoot);
+  RD.localClippingEnabled=true;
+  // a house spec for buildings without one yet: their rooms side by side
+  function autoSpec(b){
+    const rooms=R.buildingRooms(b),n=rooms.length;
+    return {blocks:rooms.map((r,i)=>({x0:(i-n/2)*6,z0:-3,w:6,d:6,roof:'z',storeys:[{room:r.id,mat:i%2?'brick':'plaster',floor:'Floor_WoodDark',
+      sides:{front:'WPW',back:'PWP',left:i?'PPP':'WPW',right:i<n-1?'---':'WPW'}}]}))};
+  }
+  let inside=null,house=null,cur=null,avatar=null,houseVill=[];
   const roomOf=()=>inside&&R.buildingRooms(inside.b)[inside.i];
-  const styleOf=(room,spot)=>inside.preview&&inside.preview.spot===spot?inside.preview.style:S.rooms?.[room.id]?.[spot];
+  const styleOf=(room,spot)=>cur&&cur.room===room&&inside.preview&&inside.preview.spot===spot?inside.preview.style:S.rooms?.[room.id]?.[spot];
   function applySurface(room,spot){
     const st=styleOf(room,spot),look=LOOK[room.id].spots[spot];
-    if(spot==='floor'){const t=st==null?DUSTY_FLOOR:look[st].tex;const tx=makeTex(t).clone();tx.needsUpdate=true;tx.repeat.set(2,2);floorM.map=tx;floorM.needsUpdate=true}
-    if(spot==='walls'){const t=st==null?DUSTY_WALL:look[st].tex;wallM.forEach(m=>{const tx=makeTex(t).clone();tx.needsUpdate=true;tx.repeat.set(2,1);m.map=tx;m.needsUpdate=true})}
+    if(spot==='floor'){const t=st==null?DUSTY_FLOOR:look[st].tex;const tx=makeTex(t).clone();tx.needsUpdate=true;tx.repeat.set(2,2);cur.floorM.map=tx;cur.floorM.needsUpdate=true}
+    if(spot==='walls'){const t=st==null?DUSTY_WALL:look[st].tex;cur.wallM.forEach(m=>{const tx=makeTex(t).clone();tx.needsUpdate=true;tx.repeat.set(2,1.15);m.map=tx;m.needsUpdate=true})}
+  }
+  // the mess left by the storm where a spot hasn't been done yet
+  function mess(room,spot,g){
+    const a=LOOK[room.id].anchor[spot];if(!a)return;const r=(s=>()=>(s=(s*16807+room.id.length*31+spot.length*7)%2147483647)/2147483647)(spot.charCodeAt(0)*97);
+    const x=Math.max(-4,Math.min(4,a[0])),z=Math.max(-4,Math.min(4,a[2]));
+    const bits=['r_Wood_Plank_A','r_Wood_Planks_Stack_Small','Prop_Brick1','Prop_Brick2','Prop_Brick3','x_sack','t_bucket_metal'];
+    for(let k=0;k<3;k++){const n=bits[Math.floor(r()*bits.length)];const o=n.startsWith('Prop_')?kget(n):iget(n);if(!o)continue;
+      o.position.set(x+(r()-.5)*1.6,0,z+(r()-.5)*1.6);o.rotation.set(0,r()*6.28,n.includes('Plank')?(r()-.5)*.5:0);o.scale.multiplyScalar(n.startsWith('Prop_')?KS*.8:n==='x_sack'?6:1);g.add(o)}
+    const dust=new THREE.Mesh(new THREE.CircleGeometry(1.1,16),new THREE.MeshStandardMaterial({color:0x8a8070,roughness:1,transparent:true,opacity:.45,depthWrite:false}));
+    dust.rotation.x=-Math.PI/2;dust.position.set(x,.02,z);g.add(dust);
   }
   function buildSpot(room,spot){
     if(spot==='floor'||spot==='walls'){applySurface(room,spot);return}
-    if(spotG[spot])roomRoot.remove(spotG[spot]);
-    const g=new THREE.Group();spotG[spot]=g;roomRoot.add(g);
-    const st=styleOf(room,spot);if(st==null)return;
+    if(cur.spotG[spot])cur.root.remove(cur.spotG[spot]);
+    const g=new THREE.Group();cur.spotG[spot]=g;cur.root.add(g);
+    const st=styleOf(room,spot);if(st==null){mess(room,spot,g);return}
     const look=LOOK[room.id].spots[spot][st];
     (look.items||[]).forEach(([n,x,y,z,ry,s])=>{const o=iget(n);o.position.set(x,y,z);o.rotation.y=ry||0;if(s)o.scale.setScalar(s);g.add(o)});
     if(look.fire){const f=fireplace(look.fire);g.add(f)}
     [].concat(look.proc||[]).forEach(pr=>g.add(PROC[pr.k](pr)));
     (look.light||[]).forEach(([x,y,z,c,i])=>{const l=new THREE.PointLight(c,i,8,1.6);l.position.set(x,y,z);g.add(l)});
-    if(inside.anim===spot){g.scale.setScalar(.01);g.userData.grow=0;inside.anim=null}
+    if(inside.anim===spot&&cur.room===roomOf()){g.scale.setScalar(.01);g.userData.grow=0;inside.anim=null;swirl(g)}
   }
-  function buildRoom(){
-    roomRoot.clear();spotG={};villager=null;
-    const room=roomOf(),look=LOOK[room.id];
-    floorM=new THREE.MeshStandardMaterial({roughness:.9});
-    const floor=new THREE.Mesh(new THREE.PlaneGeometry(10,10),floorM);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;roomRoot.add(floor);
-    wallM=[new THREE.MeshStandardMaterial({roughness:.95}),new THREE.MeshStandardMaterial({roughness:.95})];
-    const wl=new THREE.Mesh(new THREE.PlaneGeometry(10,5),wallM[0]);wl.rotation.y=Math.PI/2;wl.position.set(-5,2.5,0);wl.receiveShadow=true;roomRoot.add(wl);
-    const wr=new THREE.Mesh(new THREE.PlaneGeometry(10,5),wallM[1]);wr.position.set(0,2.5,-5);wr.receiveShadow=true;roomRoot.add(wr);
-    // cut edges of the walls and floor, and skirting boards
+  // the sparkle swirl when a spot is done
+  const swirls=[];
+  function swirl(g){const s=new THREE.Group();const m=new THREE.MeshBasicMaterial({color:0xfff2a8,transparent:true,depthWrite:false});
+    for(let k=0;k<18;k++){const p=new THREE.Mesh(new THREE.OctahedronGeometry(.12),m);p.userData.k=k;s.add(p)}
+    let c=new THREE.Vector3();const bb=new THREE.Box3().setFromObject(g);if(!bb.isEmpty())bb.getCenter(c);s.position.set(c.x,0,c.z);s.userData.t=0;cur.root.add(s);swirls.push(s)}
+  // one room's decoration, into its own group (the focused room goes into roomRoot)
+  function decorate(room,root,open){
+    const look=LOOK[room.id];
+    cur={room,root,spotG:{},floorM:new THREE.MeshStandardMaterial({roughness:.9}),wallM:[new THREE.MeshStandardMaterial({roughness:.95}),new THREE.MeshStandardMaterial({roughness:.95})]};
+    const floor=new THREE.Mesh(new THREE.PlaneGeometry(10,10),cur.floorM);floor.rotation.x=-Math.PI/2;floor.position.y=.01;floor.receiveShadow=true;root.add(floor);
+    const wl=new THREE.Mesh(new THREE.PlaneGeometry(10,STH),cur.wallM[0]);wl.rotation.y=Math.PI/2;wl.position.set(-4.99,STH/2,0);wl.receiveShadow=true;root.add(wl);
+    const wr=new THREE.Mesh(new THREE.PlaneGeometry(10,STH),cur.wallM[1]);wr.position.set(0,STH/2,-4.99);wr.receiveShadow=true;root.add(wr);
     const edge=new THREE.MeshStandardMaterial({color:0x5a3b26,roughness:.9});
-    const bx=(w,h,d,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),edge);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;roomRoot.add(o)};
-    bx(.35,5.2,10.4,-5.2,2.5,-.2);bx(10.4,5.2,.35,-.2,2.5,-5.2);bx(10.35,.5,.35,-.17,-.25,5.17);bx(.35,.5,10.35,5.17,-.25,-.17);
-    bx(.12,.3,10,-4.94,.15,0);bx(10,.3,.12,0,.15,-4.94);
-    if(look.window)roomRoot.add(windowMesh(look.window));
-    room.spots.forEach(s=>buildSpot(room,s));
-    if(look.done&&R.roomDone(S,room))look.done.forEach(([n,x,y,z,ry,sc])=>{const o=iget(n);o.position.set(x,y,z);o.rotation.y=ry||0;if(sc)o.scale.setScalar(sc);roomRoot.add(o)});
+    const bx=(w,h,d,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),edge);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;root.add(o)};
+    bx(.12,.3,10,-4.92,.15,0);bx(10,.3,.12,0,.15,-4.92);
+    if(look.window)root.add(windowMesh(look.window));
+    if(open){room.spots.forEach(s=>buildSpot(room,s))}
+    else{applySurface(room,'floor');applySurface(room,'walls');room.spots.filter(s=>s!=='floor'&&s!=='walls').slice(0,3).forEach(s=>{const g=new THREE.Group();root.add(g);mess(room,s,g)})}
+    if(look.done&&R.roomDone(S,room))look.done.forEach(([n,x,y,z,ry,sc])=>{const o=iget(n);o.position.set(x,y,z);o.rotation.y=ry||0;if(sc)o.scale.setScalar(sc);root.add(o)});
     if(look.villager&&R.roomDone(S,room)){const v=look.villager;const o=iget(v.m);o.position.set(v.x,0,v.z);o.rotation.y=v.ry;
       const H=['1H','2H','Shield','Knife','Throwable','Crossbow','Spellbook','Wand','Staff','Axe'];o.traverse(m=>{if(m.isMesh&&H.some(h=>m.name.includes(h)))m.visible=false});
       const mx=new THREE.AnimationMixer(o);const cl=ilib._anims.filter(a=>a.name==='Idle').find(a=>o.getObjectByName(a.tracks[0].name.split('.')[0]));if(cl)mx.clipAction(cl).play();
-      roomRoot.add(o);villager={o,mx}}
-    fitRoomCam();drawRoomUI();
+      root.add(o);houseVill.push(mx)}
   }
+  // fog and boards over a room that is still locked
+  function fogRoom(room,pos){
+    const g=new THREE.Group();g.position.copy(pos);
+    const fm=new THREE.MeshStandardMaterial({color:0xf4f1ea,roughness:1,transparent:true,opacity:.93,depthWrite:false});
+    const rr=(s=>()=>(s=(s*16807)%2147483647)/2147483647)(room.id.length*131+7);
+    for(let k=0;k<16;k++){const c=new THREE.Mesh(new THREE.IcosahedronGeometry(1.7+rr()*1.5,1),fm);c.position.set((rr()-.5)*8,1+rr()*3.4,(rr()-.5)*8);c.scale.y=.7;c.userData.bob=rr()*6;g.add(c)}
+    const wd=new THREE.MeshStandardMaterial({color:0x7a5030,roughness:.9});
+    for(const [x,z,ry] of [[0,4.6,0],[4.6,0,Math.PI/2]])for(let k=0;k<3;k++){const b=new THREE.Mesh(new THREE.BoxGeometry(4.2,.32,.12),wd);b.position.set(x+(ry?0:(k-1)*.3),1+k*.9,z+(ry?(k-1)*.3:0));b.rotation.set(0,ry,(k-1)*.18);b.castShadow=true;g.add(b)}
+    g.userData.fog=true;return g;
+  }
+  // the yard around the house: grass, a path, fences, trees, lamps, and the sea beyond
+  function yard(bb){
+    const g=new THREE.Group();
+    const gm=new THREE.MeshStandardMaterial({color:0x6cc04a,roughness:1});
+    const ground=new THREE.Mesh(new THREE.CircleGeometry(60,48),gm);ground.rotation.x=-Math.PI/2;ground.position.y=-.05;ground.receiveShadow=true;g.add(ground);
+    const sea=new THREE.Mesh(new THREE.RingGeometry(60,400,48),new THREE.MeshStandardMaterial({color:0x3fb6e6,roughness:.4}));sea.rotation.x=-Math.PI/2;sea.position.y=-.4;g.add(sea);
+    const sand=new THREE.Mesh(new THREE.RingGeometry(57,61,48),new THREE.MeshStandardMaterial({color:0xf0d29a,roughness:1}));sand.rotation.x=-Math.PI/2;sand.position.y=-.03;g.add(sand);
+    const pm=new THREE.MeshStandardMaterial({color:0xe2b878,roughness:1});
+    const path=new THREE.Mesh(new THREE.PlaneGeometry(4,40),pm);path.rotation.x=-Math.PI/2;path.position.set((bb.min.x+bb.max.x)/2-3,.0,bb.max.z+20);path.receiveShadow=true;g.add(path);
+    const cross=new THREE.Mesh(new THREE.PlaneGeometry(120,4.4),pm);cross.rotation.x=-Math.PI/2;cross.position.set(0,.005,bb.max.z+12);cross.receiveShadow=true;g.add(cross);
+    const put=(n,x,z,s,ry=0)=>{const o=get(n);o.position.set(x,0,z);o.scale.setScalar(s);o.rotation.y=ry;o.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}});g.add(o);return o};
+    const rr=(s=>()=>(s=(s*16807)%2147483647)/2147483647)(11);
+    const TREES=['tree_single_A','tree_single_B','trees_A_medium','trees_B_medium'].filter(n=>lib[n]);
+    const cx0=(bb.min.x+bb.max.x)/2,cz0=(bb.min.z+bb.max.z)/2;
+    for(let k=0;k<40;k++){const a=rr()*6.283,d=bb.max.x-bb.min.x>0?18+rr()*30:20;const x=Math.cos(a)*d,z=Math.sin(a)*d*.8-6;if(z>bb.max.z+8&&z<bb.max.z+16)continue;if((x-cx0)+(z-cz0)>-6&&Math.abs((x-cx0)-(z-cz0))<40)continue;if(Math.abs(x-((bb.min.x+bb.max.x)/2-3))<4&&z>bb.max.z)continue;
+      put(TREES[k%TREES.length]||'tree_single_A',x,z,5+rr()*3,rr()*6)}
+    for(const x of [bb.min.x-4,bb.max.x+4])put('h_lantern_mini',x,bb.max.z+9.5,6);
+    for(let k=0;k<10;k++){const a=rr()*6.283,d=14+rr()*20;put(['rock_single_A','rock_single_B','rock_single_C'][k%3],Math.cos(a)*d,Math.sin(a)*d*.8-8,3+rr()*2,rr()*6)}
+    // fences along the front
+    for(let x=bb.min.x-2;x<bb.max.x+2;x+=2.2){if(Math.abs(x-((bb.min.x+bb.max.x)/2-3))<2.6)continue;const f=kget('Prop_WoodenFence_Single');if(f){f.position.set(x,0,bb.max.z+6);f.scale.setScalar(KS*.7);g.add(f)}}
+    // flowers and bushes by the walls
+    return g;
+  }
+  function buildHouseView(){
+    houseRoot.clear();houseRoot.add(roomRoot);roomRoot.clear();houseVill=[];avatar=null;
+    const b=inside.b,spec=HOUSES[b]||autoSpec(b),list=R.buildingRooms(b);
+    const shell=buildHouse(THREE,spec,kget);shell.scale.setScalar(KS);houseRoot.add(shell);
+    const walls=[];shell.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});
+    shell.children.forEach(o=>{if(o.userData.part==='roof')o.visible=false;else walls.push(o)});
+    // where each room is
+    const rooms={};
+    for(const bl of spec.blocks)bl.storeys.forEach((st,s)=>{const r=list.find(x=>x.id===st.room);if(!r)return;
+      rooms[r.id]={room:r,storey:s,block:bl,pos:new THREE.Vector3((bl.x0+bl.w/2)*KS,s*STH+.02,(bl.z0+bl.d/2)*KS)}});
+    house={spec,shell,walls,rooms,bb:new THREE.Box3().setFromObject(shell)};
+    houseRoot.add(yard(house.bb));
+    // decorate every room; the focused one goes into roomRoot so it can change live
+    const focus=roomOf();
+    for(const id in rooms){const it=rooms[id],open=R.roomOpen(S,it.room);
+      if(it.room===focus){roomRoot.position.copy(it.pos);decorate(it.room,roomRoot,true);it.root=roomRoot;it.ctx=cur;continue}
+      const root=new THREE.Group();root.position.copy(it.pos);houseRoot.add(root);decorate(it.room,root,open);it.root=root;it.ctx=cur;
+      if(!open)houseRoot.add(it.fog=fogRoom(it.room,it.pos))}
+    cur=rooms[focus.id].ctx;
+    // you, standing in the room
+    if(lib.chr_w_Rogue){const o=cloneSkinned(lib.chr_w_Rogue);o.traverse(m=>{if(m.isMesh){m.castShadow=true;if(['1H','2H','Shield','Knife','Throwable','Crossbow','Spellbook','Wand','Staff','Axe'].some(h=>m.name.includes(h)))m.visible=false}});
+      const mx=new THREE.AnimationMixer(o);const A=n=>{const c=clips.filter(a=>a.name===n).find(a=>o.getObjectByName(a.tracks[0].name.split('.')[0]));return c&&mx.clipAction(c)};
+      avatar={o,mx,idle:A('Idle'),walk:A('Walking_A'),cheer:A('Cheer'),to:null};avatar.idle&&avatar.idle.play();o.position.set(2.6,0,2.8);o.rotation.y=-2.4;roomRoot.add(o)}
+    setCut();
+  }
+  // walls between you and the room you're looking at are cut down, the floors above are hidden
+  const cutMats=new Map();
+  function cutMat(m,y){const k=m.uuid+'|'+y.toFixed(2);if(!cutMats.has(k)){const c=m.clone();c.clippingPlanes=[new THREE.Plane(new THREE.Vector3(0,-1,0),y)];cutMats.set(k,c)}return cutMats.get(k)}
+  const caps=new THREE.Group();houseRoot.add(caps);
+  function setCut(){
+    const f=house.rooms[roomOf().id],fx=f.block.x0+f.block.w/2,fz=f.block.z0+f.block.d/2;
+    caps.clear();houseRoot.add(caps);const capM=new THREE.MeshStandardMaterial({color:0x6b4428,roughness:.9});
+    for(const o of house.walls){const s=o.userData.storey;
+      o.visible=s<=f.storey;
+      if(!o.userData.orig){o.userData.orig=[];o.traverse(m=>{if(m.isMesh)o.userData.orig.push([m,m.material])})}
+      // is this wall in front of (or to the right of) the focused room, on its storey or the ones below?
+      const p=o.position,side=o.userData.side;
+      const front=o.userData.part==='corner'?(p.x>fx+2.9||p.z>fz+2.9):side==='front'||side==='right'||(side==='left'&&p.x>fx+2.5)||(side==='back'&&p.z>fz+2.5);
+      if(o.userData.part==='floor'){o.visible=s<=f.storey;continue}
+      const cut=o.userData.part!=='corner'&&front&&s<=f.storey;
+      const y=(s*3+.75)*KS;
+      o.userData.orig.forEach(([m,mat])=>{m.material=cut?(Array.isArray(mat)?mat.map(x=>cutMat(x,y)):cutMat(mat,y)):mat});
+      if(cut&&o.userData.part==='wall'){const c=new THREE.Mesh(new THREE.BoxGeometry(2*KS,.1,.42*KS),capM);c.position.copy(p).multiplyScalar(KS);c.position.y=y;c.rotation.y=o.rotation.y;c.translateZ(-.11*KS);caps.add(c)}
+      if(o.userData.part==='corner'&&front&&s<=f.storey)o.visible=false;
+    }
+    for(const id in house.rooms){const it=house.rooms[id];if(it.root)it.root.visible=it.storey<=f.storey;if(it.fog)it.fog.visible=it.storey<=f.storey;
+      // a neighbour in front of or to the right of the focused room has its own walls cut down too
+      if(it.ctx&&it!==f){const y=it.pos.y+.75*KS,pl=[new THREE.Plane(new THREE.Vector3(0,-1,0),y)];
+        it.ctx.wallM[0].clippingPlanes=it.pos.x>f.pos.x+1&&it.storey===f.storey?pl:null;
+        it.ctx.wallM[1].clippingPlanes=it.pos.z>f.pos.z+1&&it.storey===f.storey?pl:null;
+        it.ctx.wallM.forEach(m=>m.needsUpdate=true)}}
+  }
+  const camGoal=new THREE.Vector3(),camAt=new THREE.Vector3();let camInit=false;
   function fitRoomCam(){
     const w=wrap.clientWidth,h=wrap.clientHeight;rCam.aspect=w/h;rCam.updateProjectionMatrix();
-    // fit the whole room (about 14.5 units wide on screen, 10 tall) whatever the screen shape
-    const a=w/h,t=Math.tan(THREE.MathUtils.degToRad(rCam.fov/2)),d=Math.max(6.2/(t*a),7.2/t);
-    const dir=new THREE.Vector3(1,.92,1).normalize(),side=new THREE.Vector3(1,0,-1).normalize().multiplyScalar(roomPan);
-    rCam.position.copy(dir.multiplyScalar(d)).add(side);rCam.lookAt(side.x,a<1?1.5:1.2,side.z);
+    const a=w/h,t=Math.tan(THREE.MathUtils.degToRad(rCam.fov/2)),d=Math.max(6.6/(t*a),7.6/t);
+    const it=house&&inside&&house.rooms[roomOf().id];const c=it?it.pos:new THREE.Vector3();
+    const side=new THREE.Vector3(1,0,-1).normalize().multiplyScalar(roomPan);
+    camAt.set(c.x+side.x,c.y+(a<1?1.6:1.3),c.z+side.z);camGoal.copy(new THREE.Vector3(1,.92,1).normalize().multiplyScalar(d)).add(camAt);
+    if(!camInit){rCam.position.copy(camGoal);rCam.lookAt(camAt);camInit=true}
   }
-  // in portrait the room is a bit wider than the screen: drag sideways to look around
+  const camLook=new THREE.Vector3();
+  function stepRoomCam(dt){const k=Math.min(1,dt*5);rCam.position.lerp(camGoal,k);camLook.lerp(camAt,k);rCam.lookAt(camLook)}
+  // drag sideways to look around the house
   let roomPan=0,rDrag=null;
   wrap.addEventListener('pointerdown',e=>{if(inside)rDrag={x:e.clientX,p:roomPan}});
-  wrap.addEventListener('pointermove',e=>{if(!inside||!rDrag)return;roomPan=Math.max(-2.6,Math.min(2.6,rDrag.p-(e.clientX-rDrag.x)/wrap.clientWidth*8));fitRoomCam()});
+  wrap.addEventListener('pointermove',e=>{if(!inside||!rDrag)return;const span=house?(house.bb.max.x-house.bb.min.x)*KS*.5:3;roomPan=Math.max(-span,Math.min(span,rDrag.p-(e.clientX-rDrag.x)/wrap.clientWidth*10));fitRoomCam()});
   addEventListener('pointerup',()=>rDrag=null);
-  async function enterBuilding(b){roomPan=0;
-    closeSheet();$('lmsg')&&0;
-    toast('<div class="t tt">Opening the doors…</div>',900);
-    await loadInterior();
+  // a soft white fade between the town and the house
+  const fade=document.createElement('div');fade.style.cssText='position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:40;transition:opacity .35s';document.body.appendChild(fade);
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  async function enterBuilding(b){
+    closeSheet();
+    const p=PLOTS.find(x=>x.id===b),o=plotObj[b];
+    // fly in: the camera swoops to the building and its roof lifts away
+    const ld=loadInterior();
+    goal.tx=hx(p.q,p.r).x;goal.tz=hx(p.q,p.r).z;goal.dist=fitDist()*.28;
+    if(o)o.traverse(m=>{if(m.userData.part==='roof')m.userData.lift=0});
+    await wait(650);fade.style.opacity=1;await ld;await wait(300);
+    roomPan=0;camInit=false;
     const list=R.buildingRooms(b);let i=list.findIndex(r=>R.roomOpen(S,r)&&!R.roomDone(S,r));if(i<0)i=0;
-    inside={b,i,preview:null};document.body.classList.add('inroom');buildRoom();
+    inside={b,i,preview:null};document.body.classList.add('inroom');
+    buildHouseView();
+    // start a little further out and settle onto the room
+    fitRoomCam();rCam.position.copy(camGoal).sub(camAt).multiplyScalar(1.6).add(camAt);camLook.copy(camAt);rCam.lookAt(camAt);
+    drawRoomUI();fade.style.opacity=0;
+    if(o)o.traverse(m=>{if(m.userData.lift!=null){m.position.y-=m.userData.lifted||0;delete m.userData.lift;delete m.userData.lifted}});
   }
-  function exitRoom(){inside=null;document.body.classList.remove('inroom');closePick();$('rmarks').innerHTML='';buildMarks()}
+  async function exitRoom(){if(!inside)return;fade.style.opacity=1;await wait(250);inside=null;house=null;cur=null;document.body.classList.remove('inroom');closePick();$('rmarks').innerHTML='';buildMarks();
+    goal.dist=fitDist()*.6;fade.style.opacity=0}
+  function stepAvatar(dt){if(!avatar)return;avatar.mx.update(dt);const o=avatar.o;
+    if(avatar.to){const d=avatar.to.clone().sub(o.position);d.y=0;const L=d.length();
+      if(L<.15){avatar.to=null;avatar.walk&&avatar.walk.stop();if(avatar.cheer){avatar.cheer.reset().setLoop(THREE.LoopOnce,1).play();avatar.cheer.clampWhenFinished=false;setTimeout(()=>{avatar&&avatar.cheer&&avatar.cheer.stop()},1500)}}
+      else{if(avatar.walk&&!avatar.walk.isRunning())avatar.walk.play();o.rotation.y=Math.atan2(d.x,d.z);o.position.addScaledVector(d.normalize(),Math.min(L,dt*2.6))}}}
+  function focusRoom(k){inside.i=k;inside.preview=null;closePick();buildHouseView();fitRoomCam();drawRoomUI()}
   $('rBack').onclick=exitRoom;
   function drawRoomUI(){
     const list=R.buildingRooms(inside.b),p=PLOTS.find(x=>x.id===inside.b);
@@ -1172,7 +1311,7 @@ async function startTown(){
       return `<button class="rtab${k===inside.i?' on':''}${open?'':' lock'}" data-k="${k}">${open?'':'<svg viewBox="0 0 40 40"><use href="#i-lock"/></svg>'}<b>${r.n}</b><span>${done}/${r.spots.length}</span></button>`}).join('');
     $('rtabs').querySelectorAll('.rtab').forEach(b=>b.onclick=()=>{const k=+b.dataset.k,r=list[k];
       if(!R.roomOpen(S,r)){const prev=list[k-1];toast(`<div class="t tt">${r.n} is locked</div><div class="s tt">${(S.plots[r.b]||0)<r.need?`Upgrade ${p.n} to level ${r.need}`:`Finish the ${prev.n} first`}</div>`,1800);return}
-      inside.i=k;inside.preview=null;closePick();buildRoom()});
+      focusRoom(k)});
     const room=roomOf(),done=room.spots.filter(s=>S.rooms?.[room.id]?.[s]!=null).length;
     $('rinfo').innerHTML=`<b>${p.n}</b>${R.roomDone(S,room)?'All done! Tap anything to change its style for free.':`${done}/${room.spots.length} decorated. Tap a sparkle to choose a style.`}`;
     const m=$('rmarks');m.innerHTML='';
@@ -1181,8 +1320,8 @@ async function startTown(){
       e.onclick=()=>openPick(s);m.appendChild(e)});
   }
   function placeRMarks(){
-    const room=roomOf();if(!room)return;const w=wrap.clientWidth,h=wrap.clientHeight,an=LOOK[room.id].anchor;
-    $('rmarks').querySelectorAll('.rmk').forEach(e=>{const a=an[e.dataset.s];v3.set(a[0],a[1],a[2]).project(rCam);e.style.left=((v3.x+1)/2*w)+'px';e.style.top=((1-v3.y)/2*h)+'px';
+    const room=roomOf();if(!room||!house)return;const w=wrap.clientWidth,h=wrap.clientHeight,an=LOOK[room.id].anchor,o=house.rooms[room.id].pos;
+    $('rmarks').querySelectorAll('.rmk').forEach(e=>{const a=an[e.dataset.s];v3.set(a[0]+o.x,a[1]+o.y,a[2]+o.z).project(rCam);e.style.left=((v3.x+1)/2*w)+'px';e.style.top=((1-v3.y)/2*h)+'px';
       e.style.display=inside.preview&&inside.preview.spot!==e.dataset.s?'none':''})}
   // style picker
   function openPick(spot){
@@ -1205,9 +1344,10 @@ async function startTown(){
     const res=R.buySpot(S,room,spot,style);if(!res)return;
     inside.preview=null;$('pick').classList.remove('on');inside.anim=own?null:spot;save();hud();
     if(own){buildSpot(room,spot);return}
-    const a=LOOK[room.id].anchor[spot];v3.set(a[0],a[1],a[2]).project(rCam);const p={x:(v3.x+1)/2*wrap.clientWidth,y:(1-v3.y)/2*wrap.clientHeight};
+    const a=LOOK[room.id].anchor[spot],ro=house.rooms[room.id].pos;v3.set(a[0]+ro.x,a[1]+ro.y,a[2]+ro.z).project(rCam);const p={x:(v3.x+1)/2*wrap.clientWidth,y:(1-v3.y)/2*wrap.clientHeight};
     burst(p.x,p.y,70);
-    if(res.roomDone){buildRoom();toast(`<svg viewBox="0 0 40 40" width="80" height="80"><use href="#i-star"/></svg><div class="t tt">${room.n} finished!</div><div class="s tt">+${res.energy} energy${res.buildingDone?' · Trophy earned':''}</div>`,2400);
+    if(avatar){const an=LOOK[room.id].anchor[spot];avatar.to=new THREE.Vector3(Math.max(-3.8,Math.min(3.8,an[0]+1.2)),0,Math.max(-3.8,Math.min(3.8,an[2]+1.2)))}
+    if(res.roomDone){buildHouseView();toast(`<svg viewBox="0 0 40 40" width="80" height="80"><use href="#i-star"/></svg><div class="t tt">${room.n} finished!</div><div class="s tt">+${res.energy} energy${res.buildingDone?' · Trophy earned':''}</div>`,2400);
       const nx=R.buildingRooms(room.b).find(r=>R.roomOpen(S,r)&&!R.roomDone(S,r));if(nx)setTimeout(()=>toast(`<div class="t tt">${nx.n} unlocked!</div>`,1600),2500)}
     else{buildSpot(room,spot);drawRoomUI()}
     fly(I.bolt1,p,'pE',()=>{bump('pE')});
@@ -1219,8 +1359,9 @@ async function startTown(){
     if(!townActive)return;
     const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
     if(inside){
-      if(villager)villager.mx.update(dt);
-      roomRoot.traverse(o=>{if(o.userData.fire){const f=o.userData.fire;f.pl.intensity=9+Math.sin(t*13)*1.5+Math.sin(t*7.3)*1.2;f.flames.forEach((c,k)=>c.scale.y=1+Math.sin(t*9+k*2)*.18)}
+      houseVill.forEach(m=>m.update(dt));stepRoomCam(dt);stepAvatar(dt);
+      for(let i=swirls.length-1;i>=0;i--){const s=swirls[i];s.userData.t+=dt;const k=s.userData.t;s.children.forEach(p=>{const a=p.userData.k/18*6.283+k*6,r=1.6-k*.9;p.position.set(Math.cos(a)*r,k*3+p.userData.k*.06,Math.sin(a)*r);p.scale.setScalar(Math.max(.01,1-k*.8))});if(k>1.2){s.parent&&s.parent.remove(s);swirls.splice(i,1)}}
+      houseRoot.traverse(o=>{if(o.userData.bob!=null)o.position.y+=Math.sin(t*.8+o.userData.bob)*.002;if(o.userData.fire){const f=o.userData.fire;f.pl.intensity=9+Math.sin(t*13)*1.5+Math.sin(t*7.3)*1.2;f.flames.forEach((c,k)=>c.scale.y=1+Math.sin(t*9+k*2)*.18)}
         if(o.userData.spin)o.rotation[o.userData.spin[0]]+=dt*o.userData.spin[1];
         if(o.userData.grow!=null){o.userData.grow=Math.min(1,o.userData.grow+dt*2.6);const g=o.userData.grow,c=1.9;o.scale.setScalar(Math.max(.01,1+(c+1)*Math.pow(g-1,3)+c*Math.pow(g-1,2)));if(g>=1)delete o.userData.grow}});
       RD.render(rScene,rCam);placeRMarks();return;
@@ -1230,6 +1371,7 @@ async function startTown(){
     sun.position.set(rig.tx+12,15,rig.tz+7);sun.target.position.set(rig.tx,0,rig.tz);
     boats.forEach((b,i)=>{if(b!==sailer){b.position.y=-.12+Math.sin(t*1.3+i*2)*.04;b.rotation.z=Math.sin(t*1.1+i)*.05}});
     stepLife(dt,t);stepSea(dt,t);
+    for(const o of Object.values(plotObj))o.traverse(m=>{if(m.userData.lift!=null){m.userData.lift+=dt;const up=Math.min(1,m.userData.lift*1.8)*9;m.position.y+=up-(m.userData.lifted||0);m.userData.lifted=up}});
     clouds.forEach((c,i)=>{c.position.x+=Math.sin(t*.2+i)*.002});
     fliers.forEach(f=>{const a=t*f.sp+f.ph;f.o.position.set(f.c.x+Math.cos(a)*f.r,f.h+Math.sin(t*1.3+f.ph)*.25,f.c.z+Math.sin(a)*f.r);f.o.rotation.y=-a;f.mx.update(dt)});
     const back=g=>{const c=1.9;return 1+(c+1)*Math.pow(g-1,3)+c*Math.pow(g-1,2)};

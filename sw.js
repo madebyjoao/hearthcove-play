@@ -1,5 +1,5 @@
-// Hearthcove 0.6.1
-const C='hearthcove-3378ccafbc',PRE=["./","index.html","app.js?v=3378ccafbc","rules.js?v=3378ccafbc","rooms.js?v=3378ccafbc","icons.js?v=3378ccafbc","manifest.json","icon-180.png","icon-512.png","assets/town.glb?v=138ea14769","assets/extra.glb?v=a171a6690a","assets/interior.glb?v=5d8287e8b6","lib/three.module.min.js","lib/three.core.min.js","lib/addons/loaders/GLTFLoader.js","lib/addons/utils/BufferGeometryUtils.js","fonts/lilita.woff2","fonts/nunito-700.woff2","fonts/nunito-800.woff2","fonts/nunito-900.woff2"];
+// Hearthcove 0.7.0
+const C='hearthcove-d72cf475d3',PRE=["./","index.html","app.js?v=d72cf475d3","rules.js?v=d72cf475d3","rooms.js?v=d72cf475d3","houses.js?v=d72cf475d3","icons.js?v=d72cf475d3","manifest.json","icon-180.png","icon-512.png","assets/town.glb?v=138ea14769","assets/extra.glb?v=a171a6690a","assets/interior.glb?v=5d8287e8b6","assets/house.glb?v=8e278a6f45","lib/three.module.min.js","lib/three.core.min.js","lib/addons/loaders/GLTFLoader.js","lib/addons/utils/BufferGeometryUtils.js","fonts/lilita.woff2","fonts/nunito-700.woff2","fonts/nunito-800.woff2","fonts/nunito-900.woff2"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(PRE.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
