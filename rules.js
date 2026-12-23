@@ -71,18 +71,18 @@ export const GEN_DROP = { 1: [1, 0, 0], 2: [0.6, 0.4, 0], 3: [0.3, 0.5, 0.2] };
 
 // Town plots. Restoring (level 1) and upgrading (2) give a level 1 generator; level 3 gives a level 2.
 export const PLOTS = [
-  { id: 'tavern', m: 'b_tavern', q: 2, r: 0, n: 'The Drowsy Kraken', d: 'The inn where sailors swap tall tales.', cost: [0, 400, 1200], gen: 'hearth', start: 1 },
-  { id: 'home1', m: 'b_home_A', q: -1, r: 4, n: "Fisher's Cottage", d: "Fen's little home by the water.", cost: [150, 500, 1400], gen: 'sea' },
-  { id: 'forge', m: 'b_blacksmith', q: 3, r: -2, n: 'Ironbark Forge', d: 'Its fire went out in the storm.', cost: [300, 800, 2000], gen: 'forge' },
-  { id: 'market', m: 'b_market', q: -2, r: 1, n: 'Harbour Market', d: 'Stalls for fish, spice and trinkets.', cost: [450, 1000, 2400], gen: 'coin' },
-  { id: 'windmill', m: 'b_windmill', q: -4, r: 1, n: 'Old Windmill', d: 'Grinds the flour for the whole cove.', cost: [600, 1300, 3000], gen: 'bake' },
-  { id: 'temple', m: 'b_church', q: -1, r: -2, n: 'Temple of the Tide', d: 'The bell that calls the boats home.', cost: [800, 1600, 3600], gen: 'lamp' },
-  { id: 'home2', m: 'b_home_B', q: 2, r: 3, n: "Weaver's House", d: 'Sails, nets and warm wool.', cost: [700, 1500, 3400], gen: 'cloth' },
-  { id: 'mill', m: 'b_lumbermill', q: -5, r: 3, n: 'Sawmill', d: 'Planks for every repair in town.', cost: [900, 1800, 4000], gen: 'wood' },
-  { id: 'home3', m: 'b_home_A', q: -4, r: 5, n: 'Harbour Cottage', d: 'Empty since the storm. Gives energy and gems.', cost: [500, 1200, 2600] },
-  { id: 'tower', m: 'b_tower_A', q: 5, r: -3, n: 'Stargazer Tower', d: "Mirel's tower. Something glows inside.", cost: [1500, 3000, 6000], gen: 'alch', need: 5 },
-  { id: 'roost', m: 'b_tower_B', q: 3, r: -4, n: 'Dragon Roost', d: 'Dragons nest here and help the town. Each level adds a nest.', cost: [600, 1800, 4000], dragon: 'ember', need: 3 },
-  { id: 'keep', m: 'b_castle', q: 1, r: -5, n: 'Hearthcove Keep', d: 'The old keep on the hill. Its vault holds gems.', cost: [3000, 6000, 12000], gen: 'gem', need: 8 },
+  { id: 'tavern', m: 'b_tavern', q: 2, r: -3, n: 'The Drowsy Kraken', d: 'The inn where sailors swap tall tales.', cost: [0, 400, 1200], gen: 'hearth', start: 1 },
+  { id: 'home1', m: 'b_home_A', q: -2, r: 4, n: "Fisher's Cottage", d: "Fen's little home by the water.", cost: [150, 500, 1400], gen: 'sea' },
+  { id: 'forge', m: 'b_blacksmith', q: 4, r: -2, n: 'Ironbark Forge', d: 'Its fire went out in the storm.', cost: [300, 800, 2000], gen: 'forge' },
+  { id: 'market', m: 'b_market', q: -3, r: -1, n: 'Harbour Market', d: 'Stalls for fish, spice and trinkets.', cost: [450, 1000, 2400], gen: 'coin' },
+  { id: 'windmill', m: 'b_windmill', q: -7, r: 1, n: 'Old Windmill', d: 'Grinds the flour for the whole cove.', cost: [600, 1300, 3000], gen: 'bake' },
+  { id: 'temple', m: 'b_church', q: -2, r: -5, n: 'Temple of the Tide', d: 'The bell that calls the boats home.', cost: [800, 1600, 3600], gen: 'lamp' },
+  { id: 'home2', m: 'b_home_B', q: 3, r: 2, n: "Weaver's House", d: 'Sails, nets and warm wool.', cost: [700, 1500, 3400], gen: 'cloth' },
+  { id: 'mill', m: 'b_lumbermill', q: -6, r: 5, n: 'Sawmill', d: 'Planks for every repair in town.', cost: [900, 1800, 4000], gen: 'wood' },
+  { id: 'home3', m: 'b_home_A', q: 1, r: 6, n: 'Harbour Cottage', d: 'Empty since the storm. Gives energy and gems.', cost: [500, 1200, 2600] },
+  { id: 'tower', m: 'b_tower_A', q: 7, r: -1, n: 'Stargazer Tower', d: "Mirel's tower. Something glows inside.", cost: [1500, 3000, 6000], gen: 'alch', need: 5 },
+  { id: 'roost', m: 'b_tower_B', q: 7, r: -5, n: 'Dragon Roost', d: 'Dragons nest here and help the town. Each level adds a nest.', cost: [600, 1800, 4000], dragon: 'ember', need: 3 },
+  { id: 'keep', m: 'b_castle', q: 4, r: -7, n: 'Hearthcove Keep', d: 'The old keep on the hill. Its vault holds gems.', cost: [3000, 6000, 12000], gen: 'gem', need: 8 },
 ];
 export const plotGifts = (p, lv) => p.gen ? [{ g: p.gen, l: lv === 3 ? 2 : 1 }] : p.dragon ? [{ k: BREEDS[lv - 1], t: 1 }, { k: BREEDS[lv - 1], t: 1 }] : [{ k: 'bolt', t: Math.min(3, lv) }, { k: 'gem', t: lv }];
 export const PLOT_XP = 15;
@@ -229,7 +229,10 @@ const SPOTW = { floor: 0.08, walls: 0.08 };
 export const ROOMS = [
   { id: 'inn_common', b: 'tavern', n: 'Common room', need: 1, cost: 600, spots: ['floor', 'walls', 'bar', 'tables', 'fire', 'light', 'corner'] },
   { id: 'inn_kitchen', b: 'tavern', n: 'Kitchen', need: 2, cost: 1200, spots: ['floor', 'walls', 'stove', 'worktable', 'shelves', 'pots', 'pantry'] },
+  { id: 'inn_brew', b: 'tavern', n: 'Brewery', need: 2, cost: 1800, spots: ['floor', 'walls', 'kettle', 'kegs', 'bottling', 'hops', 'light'] },
   { id: 'inn_guest', b: 'tavern', n: 'Guest room', need: 3, cost: 2400, spots: ['floor', 'walls', 'bed', 'rug', 'wardrobe', 'lamp'] },
+  { id: 'inn_suite', b: 'tavern', n: "Captain's suite", need: 3, cost: 3200, spots: ['floor', 'walls', 'bed', 'desk', 'chart', 'chest', 'rug', 'light'] },
+  { id: 'inn_quarters', b: 'tavern', n: "Bram's quarters", need: 3, cost: 4000, spots: ['floor', 'walls', 'bed', 'fire', 'books', 'chair', 'desk', 'rug'] },
   { id: 'fish_loft', b: 'home1', n: 'Net loft', need: 1, cost: 500, spots: ['floor', 'walls', 'nets', 'bench', 'lantern', 'crates'] },
   { id: 'fish_bed', b: 'home1', n: "Fen's bedroom", need: 2, cost: 1100, spots: ['floor', 'walls', 'bed', 'rug', 'chest', 'seat'] },
   { id: 'harb_parlour', b: 'home3', n: 'Parlour', need: 1, cost: 900, spots: ['floor', 'walls', 'couch', 'fire', 'rug', 'table', 'light'] },
@@ -248,6 +251,7 @@ export const SPOT_NAMES = { floor: 'Floor', walls: 'Walls', bar: 'Bar counter', 
   stove: 'Stove', worktable: 'Work table', shelves: 'Shelves', pots: 'Pots and pans', pantry: 'Pantry', bed: 'Bed', rug: 'Rug', wardrobe: 'Wardrobe', lamp: 'Lamp',
   nets: 'Nets and ropes', bench: 'Workbench', lantern: 'Lantern', crates: 'Crates', chest: 'Sea chest', seat: 'Window seat', couch: 'Couch', table: 'Table',
   chests: 'Chests', window: 'Window', loom: 'Loom', yarn: 'Yarn baskets', vats: 'Dye vats', line: 'Drying lines',
+  kettle: 'Brew kettle', kegs: 'Kegs', bottling: 'Bottling table', hops: 'Ingredients', chart: 'Sea chart', books: 'Bookcase', chair: 'Armchair',
   anvil: 'Anvil', furnace: 'Furnace', rack: 'Weapon rack', racks: 'Weapon racks', stands: 'Armour stands', banners: 'Banners', display: 'Trophy table',
   counter: 'Counter', stalls: 'Stall', goods: 'Goods', sign: 'Shop sign', barrels: 'Barrels', desk: 'Desk', millstone: 'Millstone', sacks: 'Flour sacks',
   gears: 'Gears', oven: 'Bread oven', bread: 'Bread table', saw: 'Saw bench', lumber: 'Lumber', tools: 'Tool wall' };
@@ -262,6 +266,7 @@ export const buildingRooms = b => ROOMS.filter(r => r.b === b);
 export const roomDone = (S, room) => room.spots.every(s => S.rooms?.[room.id]?.[s] != null);
 export function roomOpen(S, room) {
   const list = buildingRooms(room.b), i = list.indexOf(room);
+  if (Object.values(S.rooms?.[room.id] || {}).some(v => v != null)) return true;   // never lock a room you have started
   return (S.plots[room.b] || 0) >= room.need && (i === 0 || roomDone(S, list[i - 1]));
 }
 export const buildingDone = (S, b) => buildingRooms(b).length > 0 && buildingRooms(b).every(r => roomDone(S, r));
