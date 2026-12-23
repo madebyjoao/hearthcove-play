@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import * as R from './rules.js?v=bc53beafcf';
-import {LOOK,STYLE_NAMES} from './rooms.js?v=bc53beafcf';
-import {buildHouse,buildRuin,buildYard,mergeStatic,makeStyler,stepCritter,chimneyTops,houseHeight,HOUSES} from './houses.js?v=bc53beafcf';
+import * as R from './rules.js?v=e719b22a91';
+import {LOOK,STYLE_NAMES} from './rooms.js?v=e719b22a91';
+import {buildHouse,buildRuin,buildYard,mergeStatic,makeStyler,stepCritter,chimneyTops,houseHeight,HOUSES} from './houses.js?v=e719b22a91';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;
-const VERSION='0.8.0';
+const VERSION='0.8.1';
 const SAVE='hearthcove-preview-v1'; // keep this key: saves must survive updates
 $('ver').textContent='v'+VERSION;
 if(navigator.standalone)document.documentElement.classList.add('sa');
@@ -400,6 +400,7 @@ async function startTown(){
   $('lbar').style.width='95%';
   const lib={};gltf.scene.children.forEach(c=>{lib[c.name]=c;c.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}})});
   const ex=await new GLTFLoader().parseAsync(await more.ex,'');
+  const clips=ex.animations;
   ex.scene.children.forEach(c=>{lib[c.name]=c;c.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}})});
   const get=n=>{const o=lib[n].clone(true);o.position.set(0,0,0);return o};
   // the house kit (Quaternius Medieval Village MegaKit): buildings are built from it, in town and inside
@@ -632,16 +633,21 @@ async function startTown(){
   // plots: every building is made from the house kit and stands on its own fenced land (houses.js)
   const TS=.2;                               // kit units -> town
   const plotObj={},critters=[];
+  // an animal: a clone with its own animations; horses, dogs and cats come in a few coats
+  const COATS={Horse:[[1,1,1],[1.75,1.7,1.6],[.5,.46,.46]],Dog:[[1,1,1],[1.45,1.5,1.6]],Cat:[[1,1,1],[.62,.66,.78]]},coatN={},coatM=new Map();
+  function pet(kind){const src=lib['chr_a_'+kind];if(!src)return null;const o=cloneSkinned(src),cs=COATS[kind]||[[1,1,1]],n=(coatN[kind]=(coatN[kind]??-1)+1)%cs.length;
+    o.traverse(m=>{if(!m.isMesh)return;const k=kind+n;if(!coatM.has(k)){const c=m.material.clone();c.color.setRGB(...cs[n]);coatM.set(k,c)}m.material=coatM.get(k);m.castShadow=m.receiveShadow=true;m.userData.pet=1});
+    const mx=new THREE.AnimationMixer(o),A=nm=>{const c=clips.filter(a=>a.name===nm).find(a=>o.getObjectByName(a.tracks[0].name.split('.')[0]));return c?mx.clipAction(c):null};return {o,mx,idle:A('Idle'),walk:A('Walk')}}
   const lawnM=new THREE.MeshBasicMaterial({color:0xc8f08a,transparent:true,opacity:.2,depthWrite:false}),lawnG=new THREE.PlaneGeometry(27.6,24.6);lawnG.rotateX(-Math.PI/2);
   function plotModel(p,lv){
     const g=new THREE.Group(),spec=HOUSES[p.id];
-    const h=lv?buildHouse(THREE,spec,kget,lv,kstyle):buildRuin(THREE,spec,kget,kstyle),y=buildYard(THREE,p.id,kget,lv,kstyle,nget);
+    const h=lv?buildHouse(THREE,spec,kget,lv,kstyle):buildRuin(THREE,spec,kget,kstyle),y=buildYard(THREE,p.id,kget,lv,kstyle,nget,pet);
     const roof=new THREE.Group(),rest=new THREE.Group(),spin=[];
     [...h.children].forEach(o=>{const t=o.userData.part;if(t==='fan'){spin.push(o);return}(t==='roof'?roof:rest).add(o)});[...y.still.children].forEach(o=>rest.add(o));
     const bd=mergeStatic(THREE,rest),rf=mergeStatic(THREE,roof);rf.userData.part='roof';g.add(bd,rf);
     spin.forEach(o=>{const m=mergeStatic(THREE,o);m.position.copy(o.position);m.rotation.copy(o.rotation);m.name=o.name;m.userData.part='fan';const n=new THREE.Group();[...m.children].forEach(c=>n.add(c));n.position.copy(o.position);n.rotation.copy(o.rotation);n.name=o.name;n.userData.part='fan';g.add(n)});
     const lawn=new THREE.Mesh(lawnG,lawnM);lawn.position.set(0,.05,-.5);lawn.renderOrder=1;g.add(lawn);
-    g.userData.critters=y.critters;y.critters.forEach(c=>g.add(c));
+    g.userData.critters=y.critters;y.critters.forEach(c=>g.add(c.o));
     if(p.id==='roost'&&lv){const n=buildHouse(THREE,{blocks:[],make:[['nest',1,-2,(lv>1?9:6)+1.1,0,2.5]]},kget,1,kstyle);const ec=[0xe8622c,0x2f9bd6,0xf2b632];const gN=n;for(let k=0;k<lv;k++){const e=new THREE.Mesh(new THREE.SphereGeometry(.75,16,12),new THREE.MeshStandardMaterial({color:ec[k],roughness:.4}));e.scale.y=1.3;e.position.set(-2+Math.cos(k*2.1)*1,(lv>1?9:6)+1.7,Math.sin(k*2.1)*1);e.castShadow=true;gN.add(e)}g.add(mergeStatic(THREE,gN))}
     // tap targets: the house, and the land around it
     const H=lv?houseHeight(spec,lv):3,x0=Math.min(...spec.blocks.map(b=>b.x0)),x1=Math.max(...spec.blocks.map(b=>b.x0+b.w));
@@ -657,7 +663,7 @@ async function startTown(){
     const g=plotModel(p,lv);g.position.copy(hx(p.q,p.r));
     g.rotation.y=((p.q*7+p.r*3)%5)*.03;g.scale.setScalar(TS);g.userData.base=TS;g.userData.plot=p;g.traverse(m=>{if(m.isMesh)m.userData.plot=p});
     world.add(g);plotObj[p.id]=g;
-    if(old){world.remove(old);old.traverse(m=>{if(m.isMesh&&!m.userData.hit&&m.geometry!==lawnG)m.geometry.dispose()})}
+    if(old){world.remove(old);old.traverse(m=>{if(m.isMesh&&!m.userData.hit&&!m.userData.pet&&m.geometry!==lawnG)m.geometry.dispose()})}
     critters.length=0;Object.values(plotObj).forEach(o=>critters.push(...(o.userData.critters||[])));
     if(anim){g.scale.setScalar(.01);g.userData.grow=0}
     pickables.length=0;Object.values(plotObj).forEach(o=>o.children.forEach(m=>{if(m.userData.hit)pickables.push(m)}));
@@ -782,7 +788,7 @@ async function startTown(){
       q[i]=f(P,Q,nh+1/3)*255;q[i+1]=f(P,Q,nh)*255;q[i+2]=f(P,Q,nh-1/3)*255}
     cx.putImageData(d,0,0);const t=new THREE.CanvasTexture(cv);t.flipY=mat.map.flipY;t.colorSpace=mat.map.colorSpace;const n=mat.clone();n.map=t;tintCache[key]=n;return n;
   }
-  const fliers=[];const clips=ex.animations;
+  const fliers=[];
   function cloneSkinned(src){const o=src.clone(true);const bones={};o.traverse(b=>{if(b.isBone)bones[b.name]=b});
     o.traverse(m=>{if(m.isSkinnedMesh){const sk=m.skeleton;m.bind(new THREE.Skeleton(sk.bones.map(b=>bones[b.name]),sk.boneInverses),m.bindMatrix)}});return o}
   function dragons(){
@@ -858,14 +864,14 @@ async function startTown(){
   // the third boat sails round the island
   const sailer=boats[2];
   // chimney smoke from lived-in buildings
-  const smokeM=new THREE.MeshStandardMaterial({color:0xe9e4dc,roughness:1,transparent:true,depthWrite:false});
-  const smokeG=new THREE.IcosahedronGeometry(.085,2);const puffsS=[];let smokeT=0;
+  const smokeM=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=64;const c=cv.getContext('2d'),g=c.createRadialGradient(32,32,2,32,32,31);g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.5,'rgba(250,246,240,.5)');g.addColorStop(1,'rgba(245,240,232,0)');c.fillStyle=g;c.fillRect(0,0,64,64);const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;return new THREE.SpriteMaterial({map:t,transparent:true,depthWrite:false})})();
+  const puffsS=[];let smokeT=0;
   const SMOKE=PLOTS.map(p=>p.id);
   function stepSmoke(dt){
     smokeT-=dt;if(smokeT<=0){smokeT=.45;
       for(const id of SMOKE){const o=plotObj[id],T=o&&o.userData.tops;if(!T||!T.length||o.userData.grow!=null)continue;
-        if(Math.random()<.55){const tp=o.localToWorld(new THREE.Vector3(...T[Math.random()*T.length|0]));const m=new THREE.Mesh(smokeG,smokeM.clone());m.position.copy(tp);m.userData.t=0;world.add(m);puffsS.push(m)}}}
-    for(let i=puffsS.length-1;i>=0;i--){const m=puffsS[i];m.userData.t+=dt;const t=m.userData.t;m.position.y+=dt*.55;m.position.x+=dt*.18;m.scale.setScalar(1+t*1.6);m.material.opacity=Math.max(0,.7-t*.24);if(t>2.9){world.remove(m);puffsS.splice(i,1)}}
+        if(Math.random()<.55){const tp=o.localToWorld(new THREE.Vector3(...T[Math.random()*T.length|0]));const m=new THREE.Sprite(smokeM.clone());m.position.copy(tp);m.userData.t=0;world.add(m);puffsS.push(m)}}}
+    for(let i=puffsS.length-1;i>=0;i--){const m=puffsS[i];m.userData.t+=dt;const t=m.userData.t;m.position.y+=dt*.55;m.position.x+=dt*.18;m.scale.setScalar(.22+t*.2);m.material.opacity=Math.min(1,t*5)*Math.max(0,.75-t*.26);if(t>2.9){world.remove(m);m.material.dispose();puffsS.splice(i,1)}}
   }
   // windmill sails
   const fan=()=>{const o=plotObj.windmill;let f=null;o&&o.traverse(c=>{if(!f&&/fan/.test(c.name))f=c});return f};
@@ -1199,8 +1205,8 @@ async function startTown(){
   // the land around the house: the same yard as in town, then streets, woods and the sea
   function yard(b,spec){
     const g=new THREE.Group(),still=new THREE.Group();g.add(still);
-    const lv=Math.max(1,S.plots[b]||1),y=HOUSES[b]?buildYard(THREE,b,kget,lv,kstyle,nget):null;
-    if(y){y.still.scale.setScalar(KS);still.add(y.still);const cg=new THREE.Group();cg.scale.setScalar(KS);y.critters.forEach(c=>cg.add(c));g.add(cg);g.userData.critters=y.critters}
+    const lv=Math.max(1,S.plots[b]||1),y=HOUSES[b]?buildYard(THREE,b,kget,lv,kstyle,nget,pet):null;
+    if(y){y.still.scale.setScalar(KS);still.add(y.still);const cg=new THREE.Group();cg.scale.setScalar(KS);y.critters.forEach(c=>cg.add(c.o));g.add(cg);g.userData.critters=y.critters}
     const flat=(geo,c,h,rough=1)=>{const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:c,roughness:rough}));m.rotation.x=-Math.PI/2;m.position.y=h;m.receiveShadow=true;g.add(m);return m};
     flat(new THREE.CircleGeometry(95,56),0x74c34e,-.06);flat(new THREE.PlaneGeometry(27.6*KS,24.6*KS),0x86d05c,-.045).position.z=-.5*KS;
     flat(new THREE.RingGeometry(93,100,56),0xf0d29a,-.05);flat(new THREE.RingGeometry(99,500,56),0x3fb6e6,-.5,.4);
@@ -1375,7 +1381,7 @@ async function startTown(){
   function tick(dt){
     const t=T0.time+=dt;
     if(inside){
-      houseVill.forEach(m=>m.update(dt));(yardCache?.g.userData.critters||[]).forEach(c=>stepCritter(c,t,dt));stepRoomCam(dt);stepAvatar(dt);
+      houseVill.forEach(m=>m.update(dt));(yardCache?.g.userData.critters||[]).forEach(c=>stepCritter(c,dt));stepRoomCam(dt);stepAvatar(dt);
       for(let i=swirls.length-1;i>=0;i--){const s=swirls[i];s.userData.t+=dt;const k=s.userData.t;s.children.forEach(p=>{const a=p.userData.k/18*6.283+k*6,r=1.6-k*.9;p.position.set(Math.cos(a)*r,k*3+p.userData.k*.06,Math.sin(a)*r);p.scale.setScalar(Math.max(.01,1-k*.8))});if(k>1.2){s.parent&&s.parent.remove(s);swirls.splice(i,1)}}
       houseRoot.traverse(o=>{if(o.userData.bob!=null)o.position.y+=Math.sin(t*.8+o.userData.bob)*.002;if(o.userData.fire){const f=o.userData.fire;f.pl.intensity=9+Math.sin(t*13)*1.5+Math.sin(t*7.3)*1.2;f.flames.forEach((c,k)=>c.scale.y=1+Math.sin(t*9+k*2)*.18)}
         if(o.userData.spin)o.rotation[o.userData.spin[0]]+=dt*o.userData.spin[1];
@@ -1387,7 +1393,7 @@ async function startTown(){
     {const h=Math.max(9,Math.min(30,rig.dist*.42)),c=sun.shadow.camera;if(Math.abs(c.right-h)>h*.08){c.left=c.bottom=-h;c.right=c.top=h;c.far=90;c.updateProjectionMatrix()}
      // step the light in whole shadow pixels so shadows don't shimmer while you pan
      const st=c.right*2/2048*8,sx=Math.round(rig.tx/st)*st,sz=Math.round(rig.tz/st)*st;sun.position.set(sx+24,30,sz+14);sun.target.position.set(sx,0,sz)}
-    critters.forEach(c=>stepCritter(c,t,dt));
+    critters.forEach(c=>stepCritter(c,dt));
     boats.forEach((b,i)=>{if(b!==sailer){b.position.y=-.12+Math.sin(t*1.3+i*2)*.04;b.rotation.z=Math.sin(t*1.1+i)*.05}});
     stepLife(dt,t);stepSea(dt,t);
     for(const o of Object.values(plotObj))o.traverse(m=>{if(m.userData.lift!=null){m.userData.lift+=dt;const up=Math.min(1,m.userData.lift*1.8)*9;m.position.y+=up-(m.userData.lifted||0);m.userData.lifted=up}});
@@ -1400,7 +1406,7 @@ async function startTown(){
     RD.render(scene,cam);placeMarks();
   }
   frame();
-  town={room:k=>focusRoom(k),rebuild(){PLOTS.forEach(p=>setPlot(p,false));buildMarks()},inside:()=>inside,enter:enterBuilding,exit:exitRoom,pick:s=>openPick(s),buy:s=>buy(s),resize:townResize,open:id=>openPlot(PLOTS.find(p=>p.id===id)),refresh(){buildMarks();resize()},dragons,life:()=>({walkers:walkers.map(w=>[w.name,+w.o.position.x.toFixed(1),+w.o.position.z.toFixed(1)]),gulls:gulls.length,boat:[+sailer.position.x.toFixed(1),+sailer.position.z.toFixed(1)],head:(()=>{const d=new THREE.Vector3(1,0,0).applyQuaternion(sailer.quaternion);return [+d.x.toFixed(2),+d.z.toFixed(2)]})(),puffs:puffsS.length,fan:plotObj.windmill.children.some(c=>c.userData.part==='fan')}),reopen(){if(openP&&sheet.classList.contains('on'))openPlot(openP)}};
+  town={animals:()=>critters.map(c=>({kind:c.kind,x:c.o.position.x,z:c.o.position.z,idle:!!c.idle})),room:k=>focusRoom(k),rebuild(){PLOTS.forEach(p=>setPlot(p,false));buildMarks()},inside:()=>inside,enter:enterBuilding,exit:exitRoom,pick:s=>openPick(s),buy:s=>buy(s),resize:townResize,open:id=>openPlot(PLOTS.find(p=>p.id===id)),refresh(){buildMarks();resize()},dragons,life:()=>({walkers:walkers.map(w=>[w.name,+w.o.position.x.toFixed(1),+w.o.position.z.toFixed(1)]),gulls:gulls.length,boat:[+sailer.position.x.toFixed(1),+sailer.position.z.toFixed(1)],head:(()=>{const d=new THREE.Vector3(1,0,0).applyQuaternion(sailer.quaternion);return [+d.x.toFixed(2),+d.z.toFixed(2)]})(),puffs:puffsS.length,fan:plotObj.windmill.children.some(c=>c.userData.part==='fan')}),reopen(){if(openP&&sheet.classList.contains('on'))openPlot(openP)}};
   window.__town=Object.assign(T0,{RD,scene,cam,rig,goal,boats,tick,rScene,rCam,step(sec,fps=12){T0.paused=true;const r=RD.render;RD.render=()=>{};for(let k=0;k<sec*fps;k++)tick(1/fps);RD.render=r;tick(.001);return {calls:RD.info.render.calls,tris:RD.info.render.triangles}}});
   $('lbar').style.width='100%';setTimeout(()=>$('loading').remove(),150);
 }
