@@ -85,6 +85,7 @@ export function mergeStatic(THREE, root, name = '') {
 
 // spec: { look: {roof, plaster}, blocks: [{ x0, z0, w, d, roof: 'z'|'x'|'tower'|'flat', chimney: [dx, dz],
 //          storeys: [{ room, min, mat: 'plaster'|'brick', d (deeper upper floor), floor, sides: { front: 'WDW', back, left, right } }] }],
+//          inside: [[name, x, y, z, ry, scale, storey]] (furniture only seen from inside),
 //          extras: [[name, x, y, z, ry, scale, min]], signs: [[text, x, y, z, w, bg, fg]], make: [[fn, ...args]] }
 // Side strings list wall modules left to right as seen from outside: P plain, G timber grid, W wide window,
 // w thin window, F flat window, D door, '-' open (shared with the next block); see SAME for the variants.
@@ -274,7 +275,7 @@ export const YARDS = {
   forge: { gate: 3, blocks: [HUT(9, -11, 2, { front: 'DP', mat: 'brick', chimney: [1, -1] }), STABLE(-13, -12, 3)], make: [['critter', 3, 'Horse', -8.2, 0, -5.8, 0.6, 0.7], ['woodpile', 1, -11, 0, -3, 3], ['woodpile', 2, 11, 0, 2, 3], ['ingots', 1, 8.4, 0, 6.4], ['trough', 3, -12, 0, -6]], extras: [['q_Cauldron', -10, 0, 7, 0, 1.6, 2]] },
   market: { gate: 0, blocks: [HUT(9, -11, 2, { front: 'DF' })], make: [['critter', 2, 'Cow', -10, 0, -5.4, 0.7, 1.3], ['critter', 3, 'Cow', -4.6, 0, -9, 0.9, 1.3], ['critter', 1, 'Pig', 11, 0, 0.6, -0.5], ['critter', 2, 'Cat', 3.4, 0, 8.4, 0.5, 1.6], ['hay', 2, -11.6, 0, -10, 3], ['beds', 3, 1.6, 0, -9.4, 3, 1]], extras: [['q_Stall_Empty', -5, 0, 9, 0.15, 1.25, 3], ['q_Stall_Cart_Empty', 10, 0, 8.6, -0.4, 1.25, 3], ['Prop_Wagon', 11.6, 0, -4, 0.2, 1, 2]] },
   windmill: { gate: 0, blocks: [HUT(-13, -11, 2, { front: 'PD', roof: 'z' })], make: [['critter', 1, 'Cat', 5, 0, 7.4, 0.4, 1.6], ['critter', 3, 'Cow', -10, 0, 8.2, 0.6, 1.4], ['wheat', 1, 10.5, 0, -7, 4, 6], ['wheat', 2, -10.6, 0, 2, 4, 5], ['wheat', 3, 4, 0, -9.6, 4, 4], ['hay', 1, 11, 0, 3, 2]] },
-  temple: { gate: 1, blocks: [HUT(8, -12, 2, { front: 'DF', mat: 'brick' })], make: [['critter', 3, 'Sheep', -9.6, 0, 7, 0.7], ['critter', 2, 'Sheep', -11, 0, 2.6, 0.4], ['pond', 1, 10, 0, 2, 3], ['beds', 2, -10.6, 0, -6, 2, 3], ['arbor', 2, 1, 0, 10.6], ['beehive', 3, 6.6, 0, -8]], extras: [['q_Bench', 9.6, 0, 7, 0.2, 1.2, 2], ['q_Bench', -6, 0, 7.4, 0.4, 1.2, 2]] },
+  temple: { gate: 1, blocks: [HUT(8, -12, 2, { front: 'DF', mat: 'brick' })], make: [['critter', 3, 'Sheep', -9.6, 0, 7, 0.7], ['critter', 2, 'Sheep', -11, 0, 2.6, 0.4], ['pond', 1, 10, 0, 2, 3], ['beds', 2, -11.4, 0, -6, 1, 3], ['arbor', 2, 1, 0, 10.6], ['beehive', 3, 6.6, 0, -8]], extras: [['q_Bench', 9.6, 0, 7, 0.2, 1.2, 2], ['q_Bench', -6, 0, 7.4, 0.4, 1.2, 2]] },
   mill: { gate: 3, blocks: [HUT(9, -12, 2, { front: 'DP' }), STABLE(-3, -12, 3)], make: [['critter', 1, 'Dog', 7.4, 0, 9, 0.5, 1.6], ['critter', 3, 'Horse', 3.4, 0, -5.8, 0.5, 0.8], ['pond', 1, -9.6, 0, 1.4, 3.2], ['woodpile', 1, 10, 0, 1, 4], ['woodpile', 1, 10.4, 0, 6, 4], ['woodpile', 2, -10, 0, -8, 5], ['woodpile', 3, -9, 0, 8.4, 4]] },
   roost: { gate: -2, blocks: [], make: [['critter', 2, 'Cow', -10.6, 0, -4, 0.7, 1.5], ['critter', 1, 'Sheep', -10, 0, -9, 0.6], ['critter', 1, 'Sheep', -11, 0, 7.6, 0.4], ['hay', 1, 5, 0, 4, 2], ['pond', 1, 9.6, 0, 6, 2.6], ['nest', 2, 10.6, 0.5, -4, 1.7], ['nest', 3, 8, 0.5, -9.6, 1.7], ['trough', 1, -10, 0, 3]] },
   tower: { gate: -1, blocks: [HUT(8, -11, 2, { front: 'DF', roof: 'z' })], make: [['critter', 1, 'Cat', 5.6, 0, 8, 0.5, 1.8], ['stones', 1, -10, 0, 2, 3], ['beds', 1, 10, 0, 3, 2, 2], ['pond', 2, -9.6, 0, -7, 2.6], ['beehive', 3, 12, 0, -3], ['arbor', 3, -1, 0, 11]] },
@@ -394,10 +395,11 @@ export const HOUSES = {
     look: { roof: 'blue', plaster: 'white' },
     blocks: [
       { x0: -2, z0: -5, w: 6, d: 10, roof: 'z', storeys: [{ room: 'temple_hall', floor: 'Floor_Brick', sides: { front: 'WEW', left: 'WPWPW', back: 'PWP', right: 'WPWPW' } }, { min: 2, sides: { front: 'wWw', left: 'WPWPW', back: 'PWP', right: 'WPWPW' } }] },
-      { x0: -6, z0: -1, w: 4, d: 4, roof: 'tower', roofH: 1.15, storeys: [{ mat: 'brick', sides: { front: 'wP', left: 'PW', back: 'PP', right: '--' } }, { mat: 'brick', sides: { front: 'Pw', left: 'WP', back: 'PP', right: 'PP' } }, { min: 2, sides: { front: 'ww', left: 'ww', back: 'ww', right: 'ww' } }, { min: 3, sides: { front: 'AA', left: 'AA', back: 'AA', right: 'AA' } }] },
+      { x0: -8, z0: -3, w: 6, d: 6, roof: 'tower', roofH: 1.05, storeys: [{ mat: 'brick', sides: { front: 'PWP', left: 'PWP', back: 'PPP', right: '---' } }, { mat: 'brick', sides: { front: 'wPw', left: 'PWP', back: 'PWP', right: 'PPP' } }, { min: 2, sides: { front: 'GWG', left: 'GWG', back: 'GWG', right: 'GWG' } }, { room: 'temple_bell', min: 3, sides: { front: 'AAA', left: 'AAA', back: 'AAA', right: 'AAA' } }] },
     ],
+    inside: [['q_Bench', -0.4, 0, 2.2, 0, 1.1, 0], ['q_Bench', 2.4, 0, 2.2, 0, 1.1, 0], ['q_Bench', -0.4, 0, 3.6, 0, 1.1, 0], ['q_Bench', 2.4, 0, 3.6, 0, 1.1, 0]],
     extras: [['q_CandleStick_Stand', -0.6, 0, 6, 0, 1.3, 1], ['q_CandleStick_Stand', 2.6, 0, 6, 0, 1.3, 1], ['q_Vase_2', -1.6, 0, 5.8, 0, 1.4, 2], ['q_Vase_2', 3.6, 0, 5.8, 0, 1.4, 2], ['q_Bench', 6, 0, 3, -0.4, 1.1, 1], ['Prop_Vine6', 1, 5.2, 5.05, 0, 0.7, 3]],
-    make: [['bell', 3, -4, 9.6, 1, 1], ['drape', 2, -1.2, 5.6, 5.12, 0x2f8fae, 0xffffff, 2.6, 0.8], ['drape', 2, 3.2, 5.6, 5.12, 0x2f8fae, 0xffffff, 2.6, 0.8]],
+    make: [['bell', 3, -5, 9.7, 0, 1.6], ['drape', 2, -1.2, 5.6, 5.12, 0x2f8fae, 0xffffff, 2.6, 0.8], ['drape', 2, 3.2, 5.6, 5.12, 0x2f8fae, 0xffffff, 2.6, 0.8]],
   },
   // Sawmill: long timber shed with a water wheel and log piles
   mill: {
@@ -416,6 +418,7 @@ export const HOUSES = {
       { x0: -5, z0: -3, w: 6, d: 6, roof: 'flat', storeys: [{ room: 'roost_hatch', mat: 'brick', floor: 'Floor_UnevenBrick', sides: { front: 'WEW', left: 'WPW', back: 'PWP', right: '---' } }, { mat: 'brick', sides: { front: 'PWP', left: 'PWP', back: 'PwP', right: 'PWP' } }, { min: 2, mat: 'brick', sides: { front: 'wPw', left: 'wPw', back: 'wPw', right: 'wPw' } }] },
       { x0: 1, z0: -3, w: 6, d: 4, roof: 'x', dormers: [0], storeys: [{ min: 1, mat: 'plaster', sides: { front: 'AWF', left: '--', back: 'PPP', right: 'Ww' } }] },
     ],
+    inside: [['q_Barrel_Apples', 2.2, 0, -2, 0, 1, 0], ['q_FarmCrate_Carrot', 3.3, 0, -2.1, 0.2, 1, 0], ['q_Barrel', 4.4, 0, -2.1, 0, 1, 0], ['q_Bucket_Wooden_1', 2.4, 0, -0.8, 0, 1.2, 0]],
     extras: [['q_Cauldron', 3, 0, 3, 0, 1.6, 1], ['q_FarmCrate_Carrot', 5, 0, 2.4, 0.2, 1.2, 1], ['q_Barrel', 6.4, 0, 2, 0, 1.1, 1], ['q_Torch_Metal', -3.1, 1.7, 3.1, 0, 1.5, 1], ['q_Torch_Metal', -0.9, 1.7, 3.1, 0, 1.5, 1], ['q_Cage_Small', 4.4, 0, 3.6, 0.4, 1.4, 3], ['Prop_Vine6', -2, 5.2, 3.05, 0, 0.8, 2]],
     make: [['drape', 2, -4.2, 5.8, 3.12, 0xe8622c, 0xffd24a, 3, 0.9], ['drape', 2, 0.2, 5.8, 3.12, 0x2f9bd6, 0xffd24a, 3, 0.9]],
   },
@@ -426,6 +429,7 @@ export const HOUSES = {
       { x0: -4, z0: -3, w: 6, d: 6, roof: 'tower', roofH: 1.35, storeys: [{ room: 'star_study', mat: 'brick', floor: 'Floor_WoodDark', sides: { front: 'SES', left: 'WPW', back: 'PWP', right: '---' } }, { mat: 'brick', sides: { front: 'PWP', left: 'PWP', back: 'PWP', right: 'PWP' } }, { min: 2, sides: { front: 'GWG', left: 'GWG', back: 'GWG', right: 'GWG' } }, { room: 'star_obs', min: 3, sides: { front: 'SDS', left: 'wWw', back: 'wWw', right: 'wWw' } }] },
       { x0: 2, z0: -3, w: 4, d: 4, roof: 'x', chimney: [1, -1], storeys: [{ min: 1, mat: 'brick', sides: { front: 'SP', left: '--', back: 'PP', right: 'WP' } }] },
     ],
+    inside: [['q_Bookcase_2', 3.4, 0, -2.5, 0, 1, 0], ['q_Chest_Wood', 5.2, 0, -2.2, 0, 1, 0], ['q_Book_Stack_1', 4.4, 0, -1.2, 0.4, 2, 0]],
     extras: [['q_Book_Stack_1', 3, 0, 2, 0, 1.6, 1], ['q_BookStand', 0.8, 0, 4.6, 0, 1.3, 2], ['q_Lantern_Wall', -2.1, 1.15, 3.05, 0, 1.0, 1], ['q_Lantern_Wall', 0.1, 1.15, 3.05, 0, 1.0, 1], ['Prop_Vine6', -1, 4.4, 3.05, 0, 0.9, 2]],
     make: [['balcony', 3, -1, 9.05, 3.05, 2], ['telescope', 2, 4, 0, 4, -0.4], ['drape', 2, -3.2, 5.9, 3.12, 0x4a3a8a, 0xffe08a, 3, 0.9], ['drape', 2, 1.2, 5.9, 3.12, 0x4a3a8a, 0xffe08a, 3, 0.9]],
   },
@@ -439,6 +443,7 @@ export const HOUSES = {
       { x0: -13, z0: -3, w: 4, d: 4, roof: 'tower', roofH: 1.25, storeys: [{ mat: 'brick', sides: { front: 'wP', left: 'PP', back: 'PP', right: 'PP' } }, { mat: 'brick', sides: { front: 'Pw', left: 'wP', back: 'PP', right: 'PP' } }, { min: 2, mat: 'brick', sides: { front: 'wP', left: 'Pw', back: 'PP', right: 'PP' } }, { min: 3, mat: 'brick', sides: { front: 'ww', left: 'ww', back: 'ww', right: 'ww' } }] },
       { x0: 9, z0: -3, w: 4, d: 4, roof: 'tower', roofH: 1.25, storeys: [{ mat: 'brick', sides: { front: 'Pw', left: 'PP', back: 'PP', right: 'PP' } }, { mat: 'brick', sides: { front: 'wP', left: 'PP', back: 'PP', right: 'wP' } }, { min: 2, mat: 'brick', sides: { front: 'Pw', left: 'PP', back: 'PP', right: 'Pw' } }, { min: 3, mat: 'brick', sides: { front: 'ww', left: 'ww', back: 'ww', right: 'ww' } }] },
     ],
+    inside: [['q_Bed_Twin2', -8, 0, -3.4, 0, 0.9, 0], ['q_Bed_Twin2', -5.8, 0, -3.4, 0, 0.9, 0], ['q_WeaponStand', -8.2, 0, 0, P2, 1, 0], ['q_Chest_Wood', -4, 0, -4.2, 0, 1, 0], ['q_Barrel', -8.3, 0, -1.4, 0, 1, 0]],
     extras: [['q_Torch_Metal', -1.3, 1.8, 3.1, 0, 1.6, 1], ['q_Torch_Metal', 1.3, 1.8, 3.1, 0, 1.6, 1], ['q_Banner_1', -6, 0, 3, 0, 1.4, 1], ['q_WeaponStand', 6, 0, 3, 0, 1.3, 2], ['q_Dummy', 8.4, 0, 3.4, -0.3, 1.3, 2], ['q_Dummy', 10, 0, 3.8, -0.5, 1.3, 3], ['Prop_Vine6', -6, 2.6, 1.05, 0, 0.9, 2], ['Prop_Vine5', 7.4, 2.8, 1.05, 0, 1, 3]],
     make: [['drape', 1, -2.2, 5.8, 3.12, 0x2f5fae, 0xf2c94c, 3.2, 1], ['drape', 1, 2.2, 5.8, 3.12, 0x2f5fae, 0xf2c94c, 3.2, 1], ['flag', 2, -6, 7, -2, 0x2f5fae, 1], ['flag', 2, 6, 7, -2, 0x2f5fae, 1], ['flag', 3, 0, 13.2, 2.4, 0xf2c94c, 1]],
   },
@@ -467,3 +472,6 @@ export function chimneyTops(spec, lv) {
   return spec.blocks.filter(b => b.chimney).map(b => { const n = b.storeys.filter(s => (s.min || 1) <= lv); if (!n.length) return null; const d = n[n.length - 1].d || b.d; return [b.x0 + b.w / 2 + b.chimney[0], n.length * STOREY + 0.8 + (b.chimney[2] || 1) * 2.7, b.z0 + d / 2 + b.chimney[1]] }).filter(Boolean);
 }
 export function houseHeight(spec, lv) { return Math.max(3, ...spec.blocks.map(b => { const n = b.storeys.filter(s => (s.min || 1) <= lv).length; return n ? n * STOREY + (b.roof === 'tower' ? b.w / 4 * 5.6 * (b.roofH || 1) : b.roof === 'flat' ? 1.4 : 4.6) : 0 })) }
+
+// a code-built piece on its own, for the rooms
+export const piece = (THREE, k, ...a) => { const o = MAKE[k](THREE, null, ...a); paint2(o); return o };

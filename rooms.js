@@ -490,7 +490,124 @@ Object.assign(LOOK, {
   },
 });
 
+// ---------- the landmarks: Temple, Dragon Roost, Stargazer Tower, Keep. Styles: Stone / Royal / Starlit ----------
+const GRAND = ['Stone', 'Royal', 'Starlit'];
+const gfloors = (ra, rb, rn = 'Royal marble') => [{ n: 'Old flagstones', sw: '#a39d94', tex: { kind: 'stone', a: '#aaa399', b: '#857e75' } },
+  { n: rn, sw: rb, tex: { kind: 'checker', a: ra, b: rb } }, { n: 'Starry tiles', sw: '#2c3f7a', tex: { kind: 'startile', a: '#2f4486', b: '#f2cf63' } }];
+const gwalls = (ra, rb, rn = 'Royal panels') => [{ n: 'Castle stone', sw: '#9b948a', tex: { kind: 'stone', a: '#b4ac9f', b: '#8f887d' } },
+  { n: rn, sw: ra, tex: { kind: 'damask', a: ra, b: rb } }, { n: 'Night sky', sw: '#25346b', tex: { kind: 'nightsky', a: '#24346e', b: '#f7dc82' } }];
+// light styles: wall torches, golden candelabra, floating stars
+const glights = (torches, stands, stars) => [
+  { n: 'Wall torches', sw: '#ff9a3c', items: torches.map(([x, y, z, ry]) => ['d_torch_mounted', x, y, z, ry]), light: torches.map(([x, y, z, ry]) => [ry ? x + 0.7 : x, y + 0.2, ry ? z : z + 0.7, '#ffa040', 10]) },
+  { n: 'Golden candelabra', sw: '#f2c94c', proc: { k: 'tallcandles', at: stands, metal: 0xe6b23c, wax: 0xfffaf0 }, light: stands.map(([x, z]) => [x, 3, z, '#ffd48a', 10]) },
+  { n: 'Floating stars', sw: '#9ad0ff', proc: { k: 'stars', at: stars }, light: stars.slice(0, 2).map(([x, y, z]) => [x, y, z, '#a8cdff', 10]) }];
+const drapes = (at, cols) => cols.map(([n, sw, c, c2]) => ({ n, sw, proc: at.map(([x, y, z, ry]) => ({ k: 'piece', f: 'drape', at: [x, y, z], ry, a: [c, c2, 3, 1.2] })) }));
+Object.assign(LOOK, {
+  temple_hall: {
+    names: GRAND, window: [-5, 2.8, 0], villager: { m: 'chr_w_Rogue_Hooded', x: 2.6, z: -2.2, ry: 0.5, name: 'Brother Sable' },
+    anchor: { floor: [2.8, 0.2, 3.9], walls: [-4.9, 4.7, 0], altar: [0, 1.9, -3.4], pews: [-1.8, 1, 1.6], candles: [-2.7, 2.6, -3.8], banners: [-4.8, 3.6, -3], glass: [0.1, 4.6, -4.8] },
+    spots: {
+      floor: gfloors('#f4f7f8', '#4f93b8', 'Sea marble'), walls: gwalls('#e9f1f3', '#5a9cbc', 'White and sea panels'),
+      altar: [{ n: 'Tide altar', sw: '#9a948c', proc: { k: 'altar', at: [0, -3.7], stone: 0xb3aca0, cloth: 0x2f8fae, trim: 0xd9d2c4 } }, { n: 'Golden altar', sw: '#f2c94c', proc: { k: 'altar', at: [0, -3.7], stone: 0xf3ecdf, cloth: 0x2f6fae, trim: 0xe6b23c, gold: 1 } }, { n: 'Moon altar', sw: '#3a4c94', proc: { k: 'altar', at: [0, -3.7], stone: 0x3c4a86, cloth: 0x9ac6ff, trim: 0xf2cf63, gold: 1, moon: 1 } }],
+      pews: [{ n: 'Oak pews', sw: '#8d5f31', proc: { k: 'pews', at: [[-1.9, 0.2], [1.9, 0.2], [-1.9, 2.4], [1.9, 2.4]], wood: 0x8d5f31 } }, { n: 'Cushioned pews', sw: '#2f6fae', proc: { k: 'pews', at: [[-1.9, 0.2], [1.9, 0.2], [-1.9, 2.4], [1.9, 2.4]], wood: 0xf0e6d4, seat: 0x2f6fae } }, { n: 'Midnight pews', sw: '#3a4c94', proc: { k: 'pews', at: [[-1.9, 0.2], [1.9, 0.2], [-1.9, 2.4], [1.9, 2.4]], wood: 0x5566b4, seat: 0xf2cf63 } }],
+      candles: [{ n: 'Prayer candles', sw: '#ffd98a', items: [['q_CandleStick_Stand', -2.7, 0, -4, 0, 1.1], ['q_CandleStick_Stand', 2.8, 0, -4, 0, 1.1]], light: [[-2.7, 3, -3.4, '#ffcf80', 8], [2.8, 3, -3.4, '#ffcf80', 8]] }, { n: 'Golden candles', sw: '#f2c94c', proc: { k: 'tallcandles', at: [[-2.7, -4], [2.8, -4]], metal: 0xe6b23c, wax: 0xfffaf0 }, light: [[-2.7, 3, -3.4, '#ffdf9a', 9], [2.8, 3, -3.4, '#ffdf9a', 9]] }, { n: 'Blue flames', sw: '#7ab8ff', proc: { k: 'tallcandles', at: [[-2.7, -4], [2.8, -4]], metal: 0x7f8bb8, wax: 0xcfe0ff, flame: 0x7ac0ff }, light: [[-2.7, 3, -3.4, '#8ac0ff', 9], [2.8, 3, -3.4, '#8ac0ff', 9]] }],
+      banners: drapes([[-4.85, 5, -3, P], [-4.85, 5, 3, P]], [['Tide banners', '#2f8fae', 0x2f8fae, 0xf3ecdf], ['Royal banners', '#2f5fae', 0x2f5fae, 0xf2c94c], ['Moon banners', '#8a7ad8', 0x8a7ad8, 0xfdf0b8]]),
+      glass: [{ n: 'Wave window', sw: '#5ab0d0', proc: { k: 'glass', at: [0, 3.75, -4.92], pic: 'wave', frame: 0x8f887d } }, { n: 'Sunrise window', sw: '#ffb84a', proc: { k: 'glass', at: [0, 3.75, -4.92], pic: 'sun', frame: 0xe6b23c } }, { n: 'Moon window', sw: '#5a6cc8', proc: { k: 'glass', at: [0, 3.75, -4.92], pic: 'moon', frame: 0xf2cf63 } }],
+    },
+  },
+  temple_bell: {
+    names: GRAND, window: [-5, 2.9, 0],
+    anchor: { floor: [2.8, 0.2, 3], walls: [-4.9, 4.7, 2.4], bell: [0, 3, 0], ropes: [2.7, 2.6, -2.7], lanterns: [-3.9, 1.9, -3.9], railing: [-1.6, 1.2, 4.5] },
+    spots: {
+      floor: gfloors('#f4f7f8', '#4f93b8', 'Sea marble'), walls: gwalls('#e9f1f3', '#5a9cbc', 'White and sea panels'),
+      bell: [{ n: 'Bronze bell', sw: '#b5763a', proc: { k: 'belfry', metal: 0xb5763a, wood: 0x7a4f2c } }, { n: 'Golden bell', sw: '#f2c94c', proc: { k: 'belfry', metal: 0xffc845, wood: 0xf0e6d4, trim: 0x2f6fae } }, { n: 'Silver moon bell', sw: '#b8c6e6', proc: { k: 'belfry', metal: 0xc6d2ee, wood: 0x5566b4, trim: 0xf2cf63 } }],
+      ropes: [{ n: 'Hemp ropes', sw: '#c9a46a', proc: { k: 'bellropes', rope: 0xc9a46a, tassel: 0x8d5f31 } }, { n: 'Blue silk ropes', sw: '#2f6fae', proc: { k: 'bellropes', rope: 0x2f6fae, tassel: 0xf2c94c } }, { n: 'Star ropes', sw: '#8a7ad8', proc: { k: 'bellropes', rope: 0x6a5ac0, tassel: 0xf7dc82, star: 1 } }],
+      lanterns: [{ n: 'Ship lanterns', sw: '#ffe08a', items: [['t_lantern', -3.9, 0, -3.9, 0, 1.4], ['t_lantern', -3.9, 0, 3.6, 0, 1.4], ['t_lantern', 3.9, 0, -3.9, 0, 1.4]], light: [[-3.6, 2, -3.6, '#ffd890', 9], [3.6, 2, -3.6, '#ffd890', 9]] }, { n: 'Golden candelabra', sw: '#f2c94c', proc: { k: 'tallcandles', at: [[-3.9, -3.9], [3.9, -3.9]], metal: 0xe6b23c, wax: 0xfffaf0 }, light: [[-3.6, 3, -3.6, '#ffd48a', 10], [3.6, 3, -3.6, '#ffd48a', 10]] }, { n: 'Floating stars', sw: '#9ad0ff', proc: { k: 'stars', at: [[-3.8, 2.6, -3.8], [3.8, 2.8, -3.8], [-3.8, 2.4, 3.4]] }, light: [[-3.6, 2.4, -3.6, '#a8cdff', 10], [3.6, 2.4, -3.6, '#a8cdff', 10]] }],
+      railing: [{ n: 'Oak railing', sw: '#8d5f31', proc: { k: 'rail', a: 0x8d5f31, b: 0x6e4526 } }, { n: 'White and gold railing', sw: '#f3ead8', proc: { k: 'rail', a: 0xf6efe2, b: 0xe6b23c } }, { n: 'Midnight railing', sw: '#34437e', proc: { k: 'rail', a: 0x6272bc, b: 0xf2cf63 } }],
+    },
+  },
+  roost_hatch: {
+    names: GRAND, window: [-5, 2.8, 3], dragons: 1, villager: { m: 'chr_w_Barbarian', x: 3.7, z: -0.8, ry: -0.6, name: 'Big Olaf' },
+    anchor: { floor: [2.8, 0.2, 3.9], walls: [-4.9, 4.7, 0.4], nests: [-0.6, 1.4, -1], warmer: [3.8, 2.4, -3.9], bowls: [1.2, 0.9, 2.3], lanterns: [-4.2, 2.4, -4.4] },
+    spots: {
+      floor: gfloors('#f3ead8', '#b5583a', 'Ember marble'), walls: gwalls('#8f3a2c', '#f2c94c', 'Ember panels'),
+      nests: [{ n: 'Woven nests', sw: '#9a6a3c', proc: { k: 'nests', twig: 0x9a6a3c, twig2: 0x7a4f2a, straw: 0xe9c35a } }, { n: 'Royal cushions', sw: '#b23a3a', proc: { k: 'nests', cushion: 0xb23a3a, trim: 0xf2c94c, straw: 0xf7ead0 } }, { n: 'Cloud nests', sw: '#c9d8ff', proc: { k: 'nests', cloud: 0xe6edff, trim: 0x8aa0e8, straw: 0xf7dc82 } }],
+      warmer: [{ n: 'Iron brazier', sw: '#4a4a4e', proc: { k: 'brazier', at: [3.8, -3.9], metal: 0x4a4a4e, eggs: 1 } }, { n: 'Golden brazier', sw: '#f2c94c', proc: { k: 'brazier', at: [3.8, -3.9], metal: 0xe6b23c, eggs: 1 } }, { n: 'Starfire', sw: '#7ab8ff', proc: { k: 'brazier', at: [3.8, -3.9], metal: 0x34437e, flame: [0x7ac0ff, 0xd8ecff], glow: 0x7ab8ff, eggs: 1 } }],
+      bowls: [{ n: 'Fish bowls', sw: '#5a9cbc', items: [['r_Food_Barrel_Fish', 2.4, 0, 2.2, 0, 0.9], ['q_Pot_1', 1, 0, 2.6, 0, 1.6], ['d_plate_food_A', -0.2, 0, 3.4, 0, 1.2]] }, { n: 'Golden bowls', sw: '#f2c94c', proc: { k: 'treats', at: [[1, 2.4], [2.4, 1.8], [2.2, 3.3]], bowl: 0xe6b23c, food: 0xc0503a } }, { n: 'Star berries', sw: '#8a7ad8', proc: { k: 'treats', at: [[1, 2.4], [2.4, 1.8], [2.2, 3.3]], bowl: 0x3a4c94, food: 0xb08aff, glow: 1 } }],
+      lanterns: glights([[-2.6, 3.4, -5, 0], [-5, 3.4, -2.2, P]], [[-4.2, -4.3], [-4.2, 4.2]], [[-4, 3.4, -4], [0.4, 4, -4.2], [-4, 3.6, 0.6]]),
+    },
+  },
+  star_study: {
+    names: GRAND, window: [-5, 2.8, -1], villager: { m: 'chr_w_Mage', x: 2.4, z: -1.9, ry: 0.4, name: 'Mirel' },
+    anchor: { floor: [2.8, 0.2, 3.9], walls: [-4.9, 4.7, 1.2], desk: [2.4, 2, -3.8], books: [-2.4, 3.2, -4.4], potions: [-4.5, 2.6, 2.6], rug: [0.4, 0.2, 1.2], light: [4.3, 3, -1.6] },
+    spots: {
+      floor: gfloors('#f3ead8', '#7a4a9a', 'Violet marble'), walls: gwalls('#6a4490', '#f2c94c', 'Violet panels'),
+      desk: [{ n: "Scholar's desk", sw: '#8d5f31', items: [['q_Workbench', 2.4, 0, -4, 0, 1.1], ['q_Book_Stack_1', 1.4, 1.45, -4, 0.3, 1.8], ['q_Scroll_1', 2.5, 1.47, -3.8, 0.2, 2], ['q_CandleStick_Triple', 3.5, 1.45, -4.1, 0, 1.2], ['q_Scroll_2', 2, 1.47, -4.2, 0.9, 1.8]] }, { n: 'Royal desk', sw: '#b23a3a', items: [['f_desk', 2.4, 0, -4, 0, 1.1], ['q_BookStand', 1.4, 1.1, -4, 0, 0.8], ['t_compass_base', 3.4, 1.3, -4, 0], ['t_map', 2.6, 1.12, -3.8, 0.2, 0.9]] }, { n: 'Star desk', sw: '#3a4c94', proc: { k: 'stardesk', at: [2.4, -3.9] }, items: [['q_Book_Stack_2', 1.4, 1.5, -4, 0.3, 1.8], ['q_Scroll_1', 2.6, 1.52, -3.8, 0.3, 2]] }],
+      books: [{ n: 'Tall bookcases', sw: '#8d5f31', items: [['q_Bookcase_2', -3.6, 0, -4.6, 0, 1.1], ['q_Bookcase_2', -1.3, 0, -4.6, 0, 1.1], ['q_BookGroup_Medium_1', -3.6, 1.42, -4.5, 0, 0.95], ['q_BookGroup_Medium_2', -3.6, 2.32, -4.5, 0, 0.95], ['q_BookGroup_Medium_3', -1.3, 1.42, -4.5, 0, 0.95], ['q_BookGroup_Medium_1', -1.3, 2.32, -4.5, 0, 0.95], ['q_BookGroup_Medium_2', -1.3, 0.5, -4.5, 0, 0.95]] }, { n: 'Royal library', sw: '#b23a3a', proc: { k: 'library', at: [-2.4, -4.6], wood: 0xf0e6d4, trim: 0xe6b23c } }, { n: 'Midnight library', sw: '#34437e', proc: { k: 'library', at: [-2.4, -4.6], wood: 0x5566b4, trim: 0xf2cf63, night: 1 } }],
+      potions: [{ n: 'Potion shelf', sw: '#4f9a5a', items: [['q_Shelf_Small_Bottles', -5, 2.2, 2.6, P, 1.3], ['q_Cauldron', -3.8, 0, 2.8, 0, 1.3], ['q_Potion_1', -4.4, 0, 1.4, 0, 2.6], ['q_Potion_2', -4.1, 0, 1, 0, 2.4]] }, { n: 'Alchemy table', sw: '#f2c94c', items: [['d_table_small', -4.1, 0, 2.6, 0, 1.2], ['q_Potion_1', -4.3, 1.2, 2.3, 0, 2.8], ['q_Potion_2', -3.8, 1.2, 2.5, 0, 2.6], ['q_Potion_4', -4.1, 1.2, 3, 0, 2.6], ['q_Shelf_Arch', -5, 3, 2.6, P, 1.1]] }, { n: 'Bubbling starbrew', sw: '#7ab8ff', proc: { k: 'starbrew', at: [-3.8, 2.7] }, items: [['q_Shelf_Small_Bottles', -5, 2.6, 2.6, P, 1.3]] }],
+      rug: [{ n: 'Woven rug', sw: '#b5643a', proc: { k: 'rugr', at: [0.4, 1.4], w: 5, d: 3.4, a: '#b5643a', b: '#f0d9a0' } }, { n: 'Royal rug', sw: '#b23a3a', proc: { k: 'rugr', at: [0.4, 1.4], w: 5, d: 3.4, a: '#a8323a', b: '#f2c94c' } }, { n: 'Star circle', sw: '#3a4c94', proc: { k: 'starrug', at: [0.4, 1.4], r: 2.1 } }],
+      light: glights([[4.4, 3.4, -5, 0], [-5, 3.6, 1, P]], [[4.3, -1.6], [-4.3, 4.3]], [[4, 3.4, -1.6], [-1.4, 4.4, -1], [1.4, 4.8, 1]]),
+    },
+  },
+  star_obs: {
+    names: GRAND, window: [-5, 2.9, -2.4],
+    anchor: { floor: [2.8, 0.2, 3.9], walls: [-4.9, 4.7, 1.4], starmap: [0.6, 3.6, -4.7], scope: [2, 2.6, -0.8], orb: [-3, 2.1, -3], chair: [-3.3, 1.7, 2.4], light: [4.2, 3.4, -3.8] },
+    spots: {
+      floor: gfloors('#f3ead8', '#5a4a9a', 'Dusk marble'), walls: gwalls('#4a3f8a', '#f2c94c', 'Dusk panels'),
+      starmap: [{ n: 'Parchment star map', sw: '#ead7ab', proc: { k: 'starmap', at: [0.6, 3.3, -4.88], paper: '#ead7ab', ink: '#7a4a2a', frame: 0x6b3f22 } }, { n: 'Golden star map', sw: '#f2c94c', proc: { k: 'starmap', at: [0.6, 3.3, -4.88], paper: '#7a2f3a', ink: '#ffe08a', frame: 0xe6b23c } }, { n: 'Living star map', sw: '#7ab8ff', proc: { k: 'starmap', at: [0.6, 3.3, -4.88], paper: '#162252', ink: '#cfe4ff', frame: 0xf2cf63, glow: 1 } }],
+      scope: [{ n: 'Brass telescope', sw: '#b5863a', proc: { k: 'piece', f: 'telescope', at: [2, 0, -0.9], ry: 2.2, s: 1.7, a: [0] } }, { n: 'Royal telescope', sw: '#f2c94c', proc: [{ k: 'dais', at: [2, -0.9], r: 1.7, a: 0xf6efe2, b: 0xe6b23c }, { k: 'piece', f: 'telescope', at: [2, 0.3, -0.9], ry: 2.2, s: 1.8, a: [0] }] }, { n: 'Star telescope', sw: '#3a4c94', proc: [{ k: 'dais', at: [2, -0.9], r: 1.7, a: 0x34437e, b: 0x9ac6ff, glow: 1 }, { k: 'piece', f: 'telescope', at: [2, 0.3, -0.9], ry: 2.2, s: 1.8, a: [0] }] }],
+      orb: [{ n: 'Sea orb', sw: '#5ab0a0', proc: { k: 'orb', at: [-3, -3], col: 0x5ad0b0, stand: 0x9a948c } }, { n: 'Sun orb', sw: '#ffb84a', proc: { k: 'orb', at: [-3, -3], col: 0xffb84a, stand: 0xe6b23c } }, { n: 'Moon orb', sw: '#9ac6ff', proc: { k: 'orb', at: [-3, -3], col: 0x9ac6ff, stand: 0x34437e, rings: 1 } }],
+      chair: [{ n: 'Reading chair', sw: '#a86a3c', items: [['f_armchair_pillows', -3.3, 0, 2.4, 1.2, 1.1], ['q_Book_Stack_1', -3.9, 0, 0.8, 0, 2]] }, { n: 'Red wing chair', sw: '#b23a3a', items: [['h_chair_large_red', -3.3, 0, 2.4, 1.2, 1.1], ['h_footstool_red', -1.9, 0, 3, 0.4]] }, { n: 'Blue wing chair', sw: '#4a86c0', items: [['h_chair_large_blue', -3.3, 0, 2.4, 1.2, 1.1], ['q_Book_Stack_2', -4, 0, 0.8, 0, 2]] }],
+      light: glights([[4.4, 3.4, -5, 0], [-5, 3.6, 0.8, P]], [[4.2, -4.2], [-4.3, 4.3]], [[4, 3.6, -3.6], [-1, 4.6, 0], [0.8, 5, 1.6]]),
+    },
+  },
+  keep_hall: {
+    names: GRAND, window: [-5, 2.8, 2.8],
+    anchor: { floor: [3.2, 0.2, 3.9], walls: [-4.9, 4.7, 1.2], feast: [0.2, 1.6, 1.2], fire: [0, 2.8, -4.3], banners: [2.7, 4.2, -4.7], chand: [0.2, 4.6, 0.6], rug: [-3, 0.2, 2.6], statues: [-4, 3, -3.6] },
+    spots: {
+      floor: gfloors('#f3ead8', '#8e2f3a'), walls: gwalls('#8e2f3a', '#f2c94c'),
+      feast: [{ n: 'Oak feast table', sw: '#8d5f31', items: [['d_table_long_decorated_A', -0.9, 0, 1.2, P, 1.2], ['d_table_long_decorated_C', 2, 0, 1.2, P, 0.6], ['q_Chair_1', -1.8, 0, -0.3, 0, 1], ['q_Chair_1', 0.2, 0, -0.3, 0, 1], ['q_Chair_1', -1.8, 0, 2.8, 3.14, 1], ['q_Chair_1', 0.2, 0, 2.8, 3.14, 1]] }, { n: 'Royal feast', sw: '#b23a3a', items: [['d_table_long_tablecloth_decorated_A', -0.6, 0, 1.2, P, 1.25], ['h_chair_large_red', 2.6, 0, 1.2, -P, 0.9], ['h_chair_large_red', -1.2, 0, -0.5, 0, 0.75], ['h_chair_large_red', 0.6, 0, -0.5, 0, 0.75]] }, { n: 'Moonlit feast', sw: '#3a4c94', proc: { k: 'starfeast', at: [-0.4, 1.2] }, items: [['h_chair_large_blue', 2.7, 0, 1.2, -P, 0.9], ['h_chair_large_blue', -1.2, 0, -0.5, 0, 0.75], ['h_chair_large_blue', 0.6, 0, -0.5, 0, 0.75]] }],
+      fire: [{ n: 'Great stone hearth', sw: '#8a8a90', proc: { k: 'hearth', at: [0, -4.3], stone: 0x9a948c, mantel: 0x6b4a2e } }, { n: 'Marble hearth', sw: '#f3ead8', proc: { k: 'hearth', at: [0, -4.3], stone: 0xf3ead8, mantel: 0xe6b23c } }, { n: 'Midnight hearth', sw: '#34437e', proc: { k: 'hearth', at: [0, -4.3], stone: 0x6272bc, mantel: 0xf2cf63 } }],
+      banners: drapes([[-2.8, 5, -4.85, 0], [2.8, 5, -4.85, 0]], [['Town banners', '#2f6fae', 0x2f6fae, 0xf3ecdf], ['Golden banners', '#f2c94c', 0xf0bf45, 0xa8323a], ['Star banners', '#8a7ad8', 0x8a7ad8, 0xf7dc82]]),
+      chand: [{ n: 'Iron chandelier', sw: '#4a4a4e', items: [['q_Chandelier', 0.2, 5.4, 0.8, 0, 1.35]], light: [[0.2, 3.4, 0.8, '#ffc880', 14]] }, { n: 'Golden chandelier', sw: '#f2c94c', proc: { k: 'chandelier', at: [0.2, 4.4, 0.8], metal: 0xe6b23c }, light: [[0.2, 3.4, 0.8, '#ffdca0', 15]] }, { n: 'Star chandelier', sw: '#9ad0ff', proc: { k: 'chandelier', at: [0.2, 4.4, 0.8], metal: 0x7f8bd0, star: 1 }, light: [[0.2, 3.4, 0.8, '#b4d2ff', 15]] }],
+      rug: [{ n: 'Bearskin-brown rug', sw: '#a8743f', proc: { k: 'rugr', at: [0, 1.3], w: 8, d: 5.4, a: '#9a6a3c', b: '#e8cf9a' } }, { n: 'Crimson rug', sw: '#a8323a', proc: { k: 'rugr', at: [0, 1.3], w: 8, d: 5.4, a: '#a8323a', b: '#f2c94c' } }, { n: 'Twilight rug', sw: '#5a4a9e', proc: { k: 'rugr', at: [0, 1.3], w: 8, d: 5.4, a: '#5a4a9e', b: '#f2cf63' } }],
+      statues: [{ n: 'Stone knights', sw: '#9a948c', proc: { k: 'statues', at: [[-4, -3.7, 0.5], [4, -3.7, -0.3]], col: 0xb8b0a4, base: 0x8f887d } }, { n: 'Golden knights', sw: '#f2c94c', proc: { k: 'statues', at: [[-4, -3.7, 0.5], [4, -3.7, -0.3]], col: 0xffc845, base: 0xf3ead8, gold: 1 } }, { n: 'Moonstone knights', sw: '#9ac6ff', proc: { k: 'statues', at: [[-4, -3.7, 0.5], [4, -3.7, -0.3]], col: 0xa8c4f0, base: 0x34437e, glow: 1 } }],
+    },
+  },
+  keep_throne: {
+    names: GRAND, window: [-5, 2.8, 0.4], villager: { m: 'chr_w_Knight', x: 2.6, z: -1.6, ry: 0.4, name: 'Sir Pip' },
+    anchor: { floor: [3.2, 0.2, 3.9], walls: [-4.9, 4.7, 2], throne: [0, 2.8, -3.4], carpet: [0, 0.2, 2.2], banners: [-4.8, 3.6, -2.2], torches: [2.2, 3.8, -4.7], pillars: [-3.9, 3.4, 3.4] },
+    spots: {
+      floor: gfloors('#f3ead8', '#8e2f3a'), walls: gwalls('#8e2f3a', '#f2c94c'),
+      throne: [{ n: 'Stone throne', sw: '#9a948c', proc: { k: 'throne', a: 0xb0a89c, b: 0x8f887d, seat: 0x2f6fae } }, { n: 'Golden throne', sw: '#f2c94c', proc: { k: 'throne', a: 0xffc845, b: 0xf3ead8, seat: 0xa8323a, gold: 1 } }, { n: 'Star throne', sw: '#3a4c94', proc: { k: 'throne', a: 0x8a9ae6, b: 0x5566b4, seat: 0xf2cf63, star: 1 } }],
+      carpet: [{ n: 'Blue runner', sw: '#2f6fae', proc: { k: 'rugr', at: [0, 1.6], w: 2.4, d: 6.6, a: '#2f6fae', b: '#e8e0cc' } }, { n: 'Red carpet', sw: '#a8323a', proc: { k: 'rugr', at: [0, 1.6], w: 2.4, d: 6.6, a: '#a8323a', b: '#f2c94c' } }, { n: 'Milky way', sw: '#2c3f7a', proc: { k: 'rugr', at: [0, 1.6], w: 2.4, d: 6.6, a: '#5a4a9e', b: '#f7dc82', star: 1 } }],
+      banners: drapes([[-4.85, 5, -2.2, P], [-4.85, 5, 3, P]], [['Town banners', '#2f6fae', 0x2f6fae, 0xf3ecdf], ['Golden banners', '#f2c94c', 0xf0bf45, 0xa8323a], ['Star banners', '#8a7ad8', 0x8a7ad8, 0xf7dc82]]),
+      torches: [{ n: 'Iron torches', sw: '#ff9a3c', items: [['d_torch_mounted', -2.2, 3.3, -5, 0, 1.2], ['d_torch_mounted', 2.2, 3.3, -5, 0, 1.2]], light: [[-2.2, 3.6, -4.2, '#ffa040', 10], [2.2, 3.6, -4.2, '#ffa040', 10]] }, { n: 'Golden candelabra', sw: '#f2c94c', proc: { k: 'tallcandles', at: [[-2.75, -4], [2.75, -4]], metal: 0xe6b23c, wax: 0xfffaf0 }, light: [[-2.3, 3.2, -3.6, '#ffd48a', 10], [2.3, 3.2, -3.6, '#ffd48a', 10]] }, { n: 'Floating stars', sw: '#9ad0ff', proc: { k: 'stars', at: [[-2.3, 3.7, -4.2], [2.3, 3.7, -4.2], [0, 5, -3.6]] }, light: [[-2.3, 3.5, -3.6, '#a8cdff', 10], [2.3, 3.5, -3.6, '#a8cdff', 10]] }],
+      pillars: [{ n: 'Stone pillars', sw: '#9a948c', items: [['d_pillar_decorated', -4, 0, -4, 0], ['d_pillar_decorated', 4, 0, -4, 0], ['d_pillar', -4, 0, 4, 0]] }, { n: 'Marble pillars', sw: '#f3ead8', proc: { k: 'pillars', at: [[-4, -4], [4, -4], [-4, 4]], col: 0xf6efe2, trim: 0xe6b23c } }, { n: 'Midnight pillars', sw: '#34437e', proc: { k: 'pillars', at: [[-4, -4], [4, -4], [-4, 4]], col: 0x7f8fd8, trim: 0xf2cf63, glow: 1 } }],
+    },
+  },
+  keep_vault: {
+    names: GRAND, window: [-5, 3.6, 3],
+    anchor: { floor: [3.2, 0.2, 3.9], walls: [-4.9, 4.9, 0], hoard: [-3.6, 1.8, -3.6], gold: [-0.6, 1.5, 0.4], cases: [2.6, 2.6, -3.9], light: [-4.7, 3.4, -1.4] },
+    spots: {
+      floor: gfloors('#f3ead8', '#3f7a52', 'Emerald marble'), walls: gwalls('#2f6146', '#f2c94c', 'Emerald panels'),
+      hoard: [{ n: 'Iron-bound chests', sw: '#8d5f31', items: [['q_Chest_Wood', -3.8, 0, -3.9, 0.5, 1.4], ['q_Chest_Wood', -1.5, 0, -4.1, 0, 1.2], ['q_Chest_Wood', -4.1, 0, -1.4, P, 1.2]] }, { n: 'Royal strongboxes', sw: '#b5643a', items: [['d_chest_gold', -3.7, 0, -3.8, 0.5, 1.3], ['d_chest_gold', -1.4, 0, -4, 0, 1.1], ['d_chest_gold', -4, 0, -1.3, P, 1.1]] }, { n: 'Gem chests', sw: '#b08aff', items: [['r_Gems_Chest', -3.7, 0, -3.8, 0.5, 1.5], ['r_Gems_Chest', -1.4, 0, -4, 0, 1.3], ['r_Gems_Sack', -4, 0, -1.4, P, 1.4]] }],
+      gold: [{ n: 'Coin heaps', sw: '#f2c94c', proc: { k: 'coins', at: [[-0.6, 0.2, 1.7], [-3, 2.4, 1.2]], col: 0xffc845 } }, { n: "King's ransom", sw: '#ffb020', proc: { k: 'coins', at: [[-0.6, 0.2, 2.1], [-3, 2.6, 1.4], [2, 2, 1]], col: 0xffc030, crown: 1 }, items: [['r_Gold_Bars_Stack_Large', -3.2, 0, 0.4, 0.3, 1.3], ['r_Gold_Bars_Stack_Medium', 1.8, 0, -0.8, 0.5, 1.2]] }, { n: 'Moon silver', sw: '#c6d2ee', proc: { k: 'coins', at: [[-0.6, 0.2, 1.9], [-3, 2.5, 1.3]], col: 0xd4e0fa, gems: 1 }, items: [['r_Gems_Pile_Large', 1.8, 0, 1.8, 0.3, 1.5], ['r_Silver_Bars_Stack_Medium', -3.2, 0, 0.5, 0.3, 1.3]] }],
+      cases: [{ n: 'Oak display cases', sw: '#8d5f31', proc: { k: 'cases', at: [[1.6, -4], [3.8, -3.9], [4, -1.4]], wood: 0x8d5f31, trim: 0x6e4526 } }, { n: 'Royal display cases', sw: '#f3ead8', proc: { k: 'cases', at: [[1.6, -4], [3.8, -3.9], [4, -1.4]], wood: 0xf3ead8, trim: 0xe6b23c } }, { n: 'Starlit cases', sw: '#34437e', proc: { k: 'cases', at: [[1.6, -4], [3.8, -3.9], [4, -1.4]], wood: 0x5566b4, trim: 0xf2cf63, glow: 1 } }],
+      light: glights([[-5, 3.4, -2.6, P], [0.2, 3.6, -5, 0]], [[-4.4, 0.4], [0.2, -4.4]], [[-4, 3.6, -1.6], [0.2, 4.2, -4], [2.6, 4.4, 0]]),
+    },
+  },
+});
+
 const DONE = {
+  temple_hall: [['q_Vase_2', -4.2, 0, 4.2, 0, 1.4], ['q_Vase_2', 4.2, 0, -4.3, 0, 1.2]],
+  temple_bell: [['q_Rope_1', -3.4, 0, 1, 0, 1.3], ['q_Bucket_Wooden_1', 3.8, 0, -1.8, 0, 1.4]],
+  roost_hatch: [['q_FarmCrate_Carrot', 3.9, 0, 0.9, 0.3, 1.4], ['q_Bucket_Metal', -4.2, 0, 4.2, 0, 1.4]],
+  star_study: [['q_Chest_Wood', -4, 0, -2.9, P, 1], ['w_staff_C', 4.7, 0.95, -4.7, 0]],
+  star_obs: [['q_Scroll_2', 0.8, 0.1, 3, 0.7, 2.4], ['f_pictureframe_medium', -5, 3.2, 3, P]],
+  keep_hall: [['q_Barrel_Holder', -4.1, 0, 0, P, 1], ['d_sword_shield_gold', -4.95, 3.2, -1.2, P]],
+  keep_throne: [['d_sword_shield_gold', -4.95, 3.4, 5 - 4.6, P], ['q_Chest_Wood', 3.9, 0, -1.9, -P, 1]],
+  keep_vault: [['d_keyring_hanging', -4.9, 2.6, 1.2, P, 1.4], ['r_Gold_Nuggets', 2.6, 0, -1.6, 0, 1.4]],
   inn_brew: [['q_Bucket_Wooden_1', -0.6, 0, -4, 0, 1.3], ['f_pictureframe_medium', -5, 3.6, 0.4, P]],
   inn_suite: [['f_pictureframe_medium', -5, 3.4, -3, P], ['q_Bottle_1', 4.4, 0, 1.2, 0, 1.6], ['q_Shield_Wooden', 4.4, 3.4, -4.9, 0, 1.4]],
   inn_quarters: [['f_pictureframe_medium', -5, 3.6, 0.4, P], ['q_Barrel', 4.3, 0, -2.4, 0, 0.9]],

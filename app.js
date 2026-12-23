@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import * as R from './rules.js?v=64e06cceeb';
-import {LOOK,STYLE_NAMES} from './rooms.js?v=64e06cceeb';
-import {buildHouse,buildRuin,buildYard,mergeStatic,makeStyler,stepCritter,chimneyTops,houseHeight,HOUSES} from './houses.js?v=64e06cceeb';
+import * as R from './rules.js?v=53ed431831';
+import {LOOK,STYLE_NAMES} from './rooms.js?v=53ed431831';
+import {buildHouse,buildRuin,buildYard,mergeStatic,makeStyler,stepCritter,chimneyTops,houseHeight,HOUSES,piece} from './houses.js?v=53ed431831';
+import {grandPieces} from './grand.js?v=53ed431831';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;
-const VERSION='0.9.0';
+const VERSION='0.10.0';
 const SAVE='hearthcove-preview-v1'; // keep this key: saves must survive updates
 $('ver').textContent='v'+VERSION;
 if(navigator.standalone)document.documentElement.classList.add('sa');
@@ -449,6 +450,11 @@ async function startTown(){
   const get=n=>{const o=lib[n].clone(true);o.position.set(0,0,0);return o};
   // the house kit (Quaternius Medieval Village MegaKit): buildings are built from it, in town and inside
   const hk=await new GLTFLoader().parseAsync(await more.hk,'');
+  // a few props (the wooden chest) come rigged: bake them, or every copy is drawn where the first one stands
+  {const rig=[];hk.scene.updateMatrixWorld(true);hk.scene.traverse(m=>{if(m.isSkinnedMesh)rig.push(m)});
+    for(const m of rig){m.skeleton.update();const n=m.geometry.attributes.position.count,a=new Float32Array(n*3),v=new THREE.Vector3();for(let i=0;i<n;i++){m.getVertexPosition(i,v);v.toArray(a,i*3)}
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(a,3));for(const k of ['uv','color'])if(m.geometry.attributes[k])g.setAttribute(k,m.geometry.attributes[k]);g.setIndex(m.geometry.index);g.computeVertexNormals();
+      const o=new THREE.Mesh(g,m.material);o.name=m.name;o.position.copy(m.position);o.quaternion.copy(m.quaternion);o.scale.copy(m.scale);m.parent.add(o);m.parent.remove(m)}}
   const klib={};hk.scene.children.forEach(c=>{klib[c.name]=c;c.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}})});
   const ng=await new GLTFLoader().parseAsync(await more.ng,'');
   const nlib={};ng.scene.children.forEach(c=>{nlib[c.name]=c});
@@ -961,7 +967,7 @@ async function startTown(){
   let ilib=null;const KIT_ROOM=1.5;   // Quaternius props next to KayKit furniture
   async function loadInterior(){
     if(ilib)return;
-    let buf;try{const r=await fetch('assets/interior.glb?v=5d8287e8b6');if(!r.ok)throw 0;buf=await r.arrayBuffer()}
+    let buf;try{const r=await fetch('assets/interior.glb?v=065227171a');if(!r.ok)throw 0;buf=await r.arrayBuffer()}
     catch(e){await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='assets/interior.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});buf=b64ToBuf(window.INTERIOR_GLB)}
     const g=await new GLTFLoader().parseAsync(buf,'');ilib={_anims:g.animations};
     g.scene.children.forEach(c=>{ilib[c.name]=c;c.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}})});
@@ -986,6 +992,11 @@ async function startTown(){
     else if(t.kind==='tiles'){c.fillStyle=t.b;c.fillRect(0,0,N,N);const s=64;for(let x=0;x<N;x+=s)for(let y=0;y<N;y+=s){c.fillStyle=shade(t.a,.97+r()*.05);c.fillRect(x+3,y+3,s-6,s-6)}}
     else if(t.kind==='carpet'){c.strokeStyle=t.b;c.lineWidth=6;for(let x=-N;x<N*2;x+=64){c.beginPath();c.moveTo(x,0);c.lineTo(x+N,N);c.stroke();c.beginPath();c.moveTo(x,N);c.lineTo(x+N,0);c.stroke()}}
     else if(t.kind==='cracked'){for(let k=0;k<1200;k++){c.fillStyle=shade(t.a,.9+r()*.15);c.fillRect(r()*N,r()*N,8,8)}c.strokeStyle=t.b;c.lineWidth=3;for(let k=0;k<7;k++){let x=r()*N,y=r()*N;c.beginPath();c.moveTo(x,y);for(let s=0;s<6;s++){x+=(r()-.5)*70;y+=r()*50;c.lineTo(x,y)}c.stroke()}}
+    else if(t.kind==='startile'||t.kind==='nightsky'){const star=(x,y,q)=>{c.beginPath();for(let k=0;k<10;k++){const a=k/10*6.283-1.57,z=k%2?q*.42:q;c.lineTo(x+Math.cos(a)*z,y+Math.sin(a)*z)}c.fill()};
+      if(t.kind==='startile'){const s=128;for(let x=0;x<N;x+=s)for(let y=0;y<N;y+=s){c.fillStyle=shade(t.a,.92+r()*.18);c.fillRect(x+3,y+3,s-6,s-6);if((x+y)/s%2){c.fillStyle=t.b;star(x+s/2,y+s/2,26)}else{c.fillStyle=t.b;c.globalAlpha=.6;for(const [i,j] of [[20,20],[108,20],[20,108],[108,108]])star(x+i,y+j,7);c.globalAlpha=1}}}
+      else{const g=c.createLinearGradient(0,0,0,N);g.addColorStop(0,shade(t.a,.8));g.addColorStop(1,shade(t.a,1.45));c.fillStyle=g;c.fillRect(0,0,N,N);c.fillStyle=t.b;for(let k=0;k<46;k++){c.globalAlpha=.45+r()*.55;star(15+r()*(N-30),15+r()*(N-90),2.5+r()*r()*13)}c.globalAlpha=1;c.fillStyle=shade(t.a,.7);c.fillRect(0,N-54,N,54);c.fillStyle=t.b;c.fillRect(0,N-60,N,6)}}
+    else if(t.kind==='damask'){for(let y=0;y<N;y+=64)for(let x=(y/64%2)*32;x<=N;x+=64){c.fillStyle=t.b;c.globalAlpha=.5;for(let k=0;k<4;k++){c.save();c.translate(x,y+32);c.rotate(k*1.571);c.beginPath();c.ellipse(0,-11,5,10,0,0,7);c.fill();c.restore()}c.globalAlpha=1}
+      c.fillStyle=shade(t.a,.72);c.fillRect(0,N-120,N,120);c.fillStyle=t.b;c.fillRect(0,N-128,N,9);c.strokeStyle=t.b;c.lineWidth=4;for(let x=12;x<N;x+=128)c.strokeRect(x,N-104,104,84);c.fillRect(0,0,N,12)}
     const tx=new THREE.CanvasTexture(cv);tx.colorSpace=THREE.SRGBColorSpace;tx.wrapS=tx.wrapT=THREE.RepeatWrapping;tx.anisotropy=4;texCache[key]=tx;return tx;
   }
   const DUSTY_FLOOR={kind:'dusty',a:'#8f877c',b:'#6d665d'},DUSTY_WALL={kind:'cracked',a:'#a8a196',b:'#6f685f'};
@@ -1178,6 +1189,15 @@ async function startTown(){
         for(const dx of [-.4,.4]){const pin=new THREE.Mesh(new THREE.BoxGeometry(.05,.14,.05),wd);pin.position.set(-.1+k*1.2+dx,3.25,-3.78);g.add(pin)}});
       return g},
   };
+  // the landmark rooms (grand.js) also need dragons asleep in their nests and knights made of stone
+  const pose=(src,name,at)=>{const o=cloneSkinned(src),mx=new THREE.AnimationMixer(o),c=clips.filter(a=>a.name===name).find(a=>o.getObjectByName(a.tracks[0].name.split('.')[0]));
+    if(c){const a=mx.clipAction(c);a.setLoop(THREE.LoopOnce);a.clampWhenFinished=true;a.play();mx.setTime(c.duration*at)}return o};
+  const DSIZE=[0,0,.52,.62,.7,.8];
+  Object.assign(PROC,grandPieces(THREE,{mat,mbox,iget,piece,
+    tex:cv=>{const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t},
+    sleeper(i){const d=S.roost[i],src=d&&lib[d.t>=4?'chr_dragon2':'chr_dragon1'];if(!src)return null;const o=pose(src,'Death',.99),s=DSIZE[d.t]||.6;
+      o.traverse(m=>{if(m.isMesh){m.material=tinted(m.material,d.k);m.castShadow=true;m.frustumCulled=false}});o.scale.setScalar(s);o.userData.breathe={s,p:i*1.7};const w=new THREE.Group();o.position.y=(d.t>=4?.06:.27)*s;w.add(o);return {o:w,h:1.5*s}},
+    statue(m){const o=lib.chr_w_Knight&&pose(lib.chr_w_Knight,'Idle',.1);if(!o)return null;o.traverse(c=>{if(c.isMesh){c.castShadow=true;c.frustumCulled=false;if(HIDE.some(h=>c.name.includes(h))&&!/^1H_Sword$|Rectangle_Shield/.test(c.name))c.visible=false;else{c.visible=true;c.material=m}}});return o}}));
   // ---------- dollhouse: the whole building, cut open, with every room in place ----------
   // House specs are in kit units; inside we scale by K so a 6x6 block has a 10x10 room (walls at ±5).
   const KS=10/5.2,STH=3*KS;                       // scale, storey height inside
@@ -1239,9 +1259,9 @@ async function startTown(){
     if(open){room.spots.forEach(s=>buildSpot(room,s))}
     else{applySurface(room,'floor');applySurface(room,'walls');room.spots.filter(s=>s!=='floor'&&s!=='walls').slice(0,3).forEach(s=>{const g=new THREE.Group();root.add(g);mess(room,s,g)})}
     if(look.done&&R.roomDone(S,room))look.done.forEach(([n,x,y,z,ry,sc])=>{const o=iget(n);o.position.set(x,y,z);o.rotation.y=ry||0;if(sc)o.scale.setScalar(sc);root.add(o)});
-    if(look.villager&&R.roomDone(S,room)){const v=look.villager;const o=iget(v.m);o.position.set(v.x,0,v.z);o.rotation.y=v.ry;
+    if(look.villager&&R.roomDone(S,room)){const v=look.villager;const own=ilib[v.m],o=own?iget(v.m):cloneSkinned(lib[v.m]);o.position.set(v.x,0,v.z);o.rotation.y=v.ry;
       const H=['1H','2H','Shield','Knife','Throwable','Crossbow','Spellbook','Wand','Staff','Axe'];o.traverse(m=>{if(m.isMesh&&H.some(h=>m.name.includes(h)))m.visible=false});
-      const mx=new THREE.AnimationMixer(o);const cl=ilib._anims.filter(a=>a.name==='Idle').find(a=>o.getObjectByName(a.tracks[0].name.split('.')[0]));if(cl)mx.clipAction(cl).play();
+      const mx=new THREE.AnimationMixer(o);const cl=(own?ilib._anims:clips).filter(a=>a.name==='Idle').find(a=>o.getObjectByName(a.tracks[0].name.split('.')[0]));if(cl)mx.clipAction(cl).play();
       root.add(o);houseVill.push(mx)}
   }
   // fog and boards over a room that is still locked
@@ -1249,7 +1269,7 @@ async function startTown(){
     const g=new THREE.Group();g.position.copy(pos);
     const fm=new THREE.MeshStandardMaterial({color:0xf4f1ea,roughness:1,transparent:true,opacity:.93,depthWrite:false});
     const rr=(s=>()=>(s=(s*16807)%2147483647)/2147483647)(room.id.length*131+7);
-    for(let k=0;k<16;k++){const c=new THREE.Mesh(new THREE.IcosahedronGeometry(1.7+rr()*1.5,1),fm);c.position.set((rr()-.5)*8,1+rr()*3.4,(rr()-.5)*8);c.scale.y=.7;c.userData.bob=rr()*6;g.add(c)}
+    for(let k=0;k<16;k++){const c=new THREE.Mesh(new THREE.IcosahedronGeometry(1.7+rr()*1.5,1),fm);c.position.set((rr()-.5)*5.4,1+rr()*3.4,(rr()-.5)*5.4);c.scale.y=.7;c.userData.bob=rr()*6;g.add(c)}
     const wd=new THREE.MeshStandardMaterial({color:0x7a5030,roughness:.9});
     for(const [x,z,ry] of [[0,4.6,0],[4.6,0,Math.PI/2]])for(let k=0;k<3;k++){const b=new THREE.Mesh(new THREE.BoxGeometry(4.2,.32,.12),wd);b.position.set(x+(ry?0:(k-1)*.3),1+k*.9,z+(ry?(k-1)*.3:0));b.rotation.set(0,ry,(k-1)*.18);b.castShadow=true;g.add(b)}
     g.userData.fog=true;return g;
@@ -1287,6 +1307,7 @@ async function startTown(){
     house={spec,rooms,x0,x1};
     const yk=b+(S.plots[b]||0);if(!yardCache||yardCache.k!==yk)yardCache={k:yk,g:yard(b,spec)};houseRoot.add(yardCache.g);
     const focus=roomOf(),f=rooms[focus.id];
+    for(const [n,x,y,z,ry,sc,st] of spec.inside||[])if(st<=f.storey){const o=iget(n);if(!o)continue;o.position.set(x*KS,st*STH+y*KS+.07,z*KS);o.rotation.y=ry||0;o.scale.multiplyScalar(sc||1);houseRoot.add(o)}
     for(const id in rooms){const it=rooms[id],open=R.roomOpen(S,it.room);if(it.storey>f.storey)continue;
       if(it.room===focus){roomRoot.position.copy(it.pos);decorate(it.room,roomRoot,true);it.root=roomRoot;it.ctx=cur;continue}
       const root=new THREE.Group();root.position.copy(it.pos);houseRoot.add(root);decorate(it.room,root,open);it.root=root;it.ctx=cur;
@@ -1392,7 +1413,7 @@ async function startTown(){
     inside.preview={spot,style:own??0};buildSpot(room,spot);
     const looks=LOOK[room.id].spots[spot],cost=R.spotCost(room,spot);
     const draw=()=>{const cur=inside.preview.style;
-      $('pickB').innerHTML=`<div class="styles">${looks.map((l,k)=>`<button class="sty${k===cur?' on':''}" data-k="${k}"><i style="background:${l.sw}"></i><b>${l.n}</b><span>${STYLE_NAMES[k]}</span></button>`).join('')}</div>
+      $('pickB').innerHTML=`<div class="styles">${looks.map((l,k)=>`<button class="sty${k===cur?' on':''}" data-k="${k}"><i style="background:${l.sw}"></i><b>${l.n}</b><span>${(LOOK[room.id].names||STYLE_NAMES)[k]}</span></button>`).join('')}</div>
         ${own!=null?`<button class="btn tt" id="pickGo">${own===cur?'Keep this style':'Switch (free)'}</button>`:
         `<div class="pr">Reward: <svg viewBox="0 0 40 40" class="bi"><use href="#i-bolt"/></svg>${R.spotEnergy(room,spot)} energy</div><button class="btn tt${S.coins>=cost?'':' off'}" id="pickGo">Decorate for <svg viewBox="0 0 40 40" class="bi"><use href="#i-coin"/></svg>${fmt(cost)}</button>${S.coins<cost?'<p class="sm">Earn more coins on the board.</p>':''}`}`;
       $('pickB').querySelectorAll('.sty').forEach(b=>b.onclick=()=>{inside.preview.style=+b.dataset.k;buildSpot(room,spot);draw()});
@@ -1410,7 +1431,7 @@ async function startTown(){
     const a=LOOK[room.id].anchor[spot],ro=house.rooms[room.id].pos;v3.set(a[0]+ro.x,a[1]+ro.y,a[2]+ro.z).project(rCam);const p={x:(v3.x+1)/2*wrap.clientWidth,y:(1-v3.y)/2*wrap.clientHeight};
     burst(p.x,p.y,70);
     if(avatar){const an=LOOK[room.id].anchor[spot];avatar.to=new THREE.Vector3(Math.max(-3.8,Math.min(3.8,an[0]+1.2)),0,Math.max(-3.8,Math.min(3.8,an[2]+1.2)))}
-    if(res.roomDone){buildHouseView();toast(`<svg viewBox="0 0 40 40" width="80" height="80"><use href="#i-star"/></svg><div class="t tt">${room.n} finished!</div><div class="s tt">+${res.energy} energy${res.buildingDone?' · Trophy earned':''}</div>`,2400);
+    if(res.roomDone){buildHouseView();drawRoomUI();toast(`<svg viewBox="0 0 40 40" width="80" height="80"><use href="#i-star"/></svg><div class="t tt">${room.n} finished!</div><div class="s tt">+${res.energy} energy${res.buildingDone?' · Trophy earned':''}</div>`,2400);
       const nx=R.buildingRooms(room.b).find(r=>R.roomOpen(S,r)&&!R.roomDone(S,r));if(nx)setTimeout(()=>toast(`<div class="t tt">${nx.n} unlocked!</div>`,1600),2500)}
     else{buildSpot(room,spot);drawRoomUI()}
     fly(I.bolt1,p,'pE',()=>{bump('pE')});
@@ -1437,6 +1458,9 @@ async function startTown(){
       houseVill.forEach(m=>m.update(dt));(yardCache?.g.userData.critters||[]).forEach(c=>stepCritter(c,dt));stepRoomCam(dt);stepAvatar(dt);
       for(let i=swirls.length-1;i>=0;i--){const s=swirls[i];s.userData.t+=dt;const k=s.userData.t;s.children.forEach(p=>{const a=p.userData.k/18*6.283+k*6,r=1.6-k*.9;p.position.set(Math.cos(a)*r,k*3+p.userData.k*.06,Math.sin(a)*r);p.scale.setScalar(Math.max(.01,1-k*.8))});if(k>1.2){s.parent&&s.parent.remove(s);swirls.splice(i,1)}}
       houseRoot.traverse(o=>{if(o.userData.bob!=null)o.position.y+=Math.sin(t*.8+o.userData.bob)*.002;if(o.userData.fire){const f=o.userData.fire;f.pl.intensity=9+Math.sin(t*13)*1.5+Math.sin(t*7.3)*1.2;f.flames.forEach((c,k)=>c.scale.y=1+Math.sin(t*9+k*2)*.18)}
+        if(o.userData.swing)o.rotation.x=Math.sin(t*1.5)*.13;
+        if(o.userData.breathe){const b=o.userData.breathe,q=Math.sin(t*1.6+b.p)*.022;o.scale.set(b.s*(1+q*.5),b.s*(1+q),b.s*(1+q*.5))}
+        if(o.userData.zzz){const z=o.userData.zzz,k=(t*.22+z.k)%1;o.position.set(z.x+Math.sin(k*6)*.12+k*.4,z.y+k*1.4,z.z);o.material.opacity=Math.min(1,k*5)*(1-k)}
         if(o.userData.spin)o.rotation[o.userData.spin[0]]+=dt*o.userData.spin[1];
         if(o.userData.grow!=null){o.userData.grow=Math.min(1,o.userData.grow+dt*2.6);const g=o.userData.grow,c=1.9;o.scale.setScalar(Math.max(.01,1+(c+1)*Math.pow(g-1,3)+c*Math.pow(g-1,2)));if(g>=1)delete o.userData.grow}});
       RD.render(rScene,rCam);placeRMarks();return;
@@ -1460,7 +1484,7 @@ async function startTown(){
   }
   frame();
   town={animalScreen:()=>critters.map(c=>{const v=c.o.getWorldPosition(new THREE.Vector3());v.y+=.16;v.project(cam);const r=wrap.getBoundingClientRect();return {kind:c.kind,x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}}).filter(a=>a.x>90&&a.x<r0().x-90&&a.y>(innerHeight<500?90:230)&&a.y<r0().y-110),animals:()=>critters.map(c=>({kind:c.kind,x:c.o.position.x,z:c.o.position.z,idle:!!c.idle})),room:k=>focusRoom(k),rebuild(){PLOTS.forEach(p=>setPlot(p,false));buildMarks()},inside:()=>inside,enter:enterBuilding,exit:exitRoom,pick:s=>openPick(s),buy:s=>buy(s),resize:townResize,open:id=>openPlot(PLOTS.find(p=>p.id===id)),refresh(){buildMarks();resize()},dragons,life:()=>({walkers:walkers.map(w=>[w.name,+w.o.position.x.toFixed(1),+w.o.position.z.toFixed(1)]),gulls:gulls.length,boat:[+sailer.position.x.toFixed(1),+sailer.position.z.toFixed(1)],head:(()=>{const d=new THREE.Vector3(1,0,0).applyQuaternion(sailer.quaternion);return [+d.x.toFixed(2),+d.z.toFixed(2)]})(),puffs:puffsS.length,fan:plotObj.windmill.children.some(c=>c.userData.part==='fan')}),reopen(){if(openP&&sheet.classList.contains('on'))openPlot(openP)}};
-  window.__town=Object.assign(T0,{RD,scene,cam,rig,goal,boats,tick,rScene,rCam,step(sec,fps=12){T0.paused=true;const r=RD.render;RD.render=()=>{};for(let k=0;k<sec*fps;k++)tick(1/fps);RD.render=r;tick(.001);return {calls:RD.info.render.calls,tris:RD.info.render.triangles}}});
+  window.__town=Object.assign(T0,{RD,scene,cam,rig,goal,boats,tick,rScene,rCam,step(sec,fps=12){T0.paused=true;const r=RD.render;RD.render=()=>{};for(let k=0;k<sec*fps;k++)tick(1/fps);RD.render=r;RD.shadowMap.needsUpdate=true;tick(.001);return {calls:RD.info.render.calls,tris:RD.info.render.triangles}}});
   $('lbar').style.width='100%';setTimeout(()=>$('loading').remove(),150);
   // first look at the calendar: returning players see today's gift as soon as the town is up
   checkDay();dailyDot();if(R.giftReady(S)&&(S.lvl>1||S.daily.giftN>0)&&!window.__testPause)setTimeout(()=>{if(!inside&&!$('modal').classList.contains('on')&&!$('board').classList.contains('on'))openDaily()},900);
