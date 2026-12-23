@@ -84,7 +84,8 @@ export const PLOTS = [
   { id: 'roost', m: 'b_tower_B', q: 7, r: -5, n: 'Dragon Roost', d: 'Dragons nest here and help the town. Each level adds a nest.', cost: [600, 1800, 4000], dragon: 'ember', need: 3 },
   { id: 'keep', m: 'b_castle', q: 4, r: -7, n: 'Hearthcove Keep', d: 'The old keep on the hill. Its vault holds gems.', cost: [3000, 6000, 12000], gen: 'gem', need: 8 },
 ];
-export const plotGifts = (p, lv) => p.gen ? [{ g: p.gen, l: lv === 3 ? 2 : 1 }] : p.dragon ? [{ k: BREEDS[lv - 1], t: 1 }, { k: BREEDS[lv - 1], t: 1 }] : [{ k: 'bolt', t: Math.min(3, lv) }, { k: 'gem', t: lv }];
+// Level III takes four level I trunks. You start with one, so the Market's second level gives gold instead of a fifth.
+export const plotGifts = (p, lv) => p.gen === 'coin' && lv === 2 ? [{ k: 'coin', t: 5 }] : p.gen ? [{ g: p.gen, l: lv === 3 ? 2 : 1 }] : p.dragon ? [{ k: BREEDS[lv - 1], t: 1 }, { k: BREEDS[lv - 1], t: 1 }] : [{ k: 'bolt', t: Math.min(3, lv) }, { k: 'gem', t: lv }];
 export const PLOT_XP = 15;
 
 export const VIL = [
@@ -167,10 +168,12 @@ export function genDrop(c, rnd = Math.random, S = null) {
   return { k, t: Math.min(t, maxTier(k)) };
 }
 
-// what dropping a on b does: 'merge' | 'gen' | 'unseal' | 'swap' | null
+export const SPARE = { k: 'coin', t: 6 };   // a generator you no longer need, dropped on its level III twin, becomes this
+// what dropping a on b does: 'merge' | 'gen' | 'spare' | 'unseal' | 'swap' | null
 export function mergeKind(a, b) {
   if (!a || !b || a.s) return null;
   if (a.g && b.g && a.g === b.g && (a.l || 1) === (b.l || 1) && (a.l || 1) < GEN_MAX) return 'gen';
+  if (a.g && b.g && a.g === b.g && (a.l || 1) !== (b.l || 1) && Math.max(a.l || 1, b.l || 1) === GEN_MAX) return 'spare';
   if (a.g || b.g) return b.s ? null : 'swap';
   if (a.k === b.k && a.t === b.t && a.t < maxTier(a.k)) return b.s ? 'unseal' : 'merge';
   if (b.s) return null;
