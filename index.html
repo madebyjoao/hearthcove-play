@@ -72,6 +72,10 @@ button{font:inherit;border:0;cursor:pointer;color:inherit}
     <linearGradient id="gC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe680"/><stop offset="1" stop-color="#f0a417"/></linearGradient>
     <linearGradient id="gG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6b8ff"/><stop offset=".5" stop-color="#b44ee6"/><stop offset="1" stop-color="#7a22b8"/></linearGradient>
     <symbol id="i-bolt" viewBox="0 0 40 40"><path d="M23 2 7 23h11l-3 15 18-22H21z" fill="url(#gB)" stroke="#b9620a" stroke-width="2.5" stroke-linejoin="round"/><path d="M20 7 11 20h6" fill="none" stroke="#fffbd0" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 40 40"><rect x="5" y="8" width="30" height="27" rx="6" fill="#fff" stroke="#8a5a2b" stroke-width="2.4"/><path d="M5 17V14a6 6 0 0 1 6-6h18a6 6 0 0 1 6 6v3z" fill="#e8533f" stroke="#8a5a2b" stroke-width="2.4"/><path d="M13 4v8M27 4v8" stroke="#8a5a2b" stroke-width="3.4" stroke-linecap="round"/><path d="M20 19.5l2.2 4.4 4.8.7-3.5 3.4.8 4.8-4.3-2.2-4.3 2.2.8-4.8-3.5-3.4 4.8-.7z" fill="#ffc83a" stroke="#c98612" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="#4fae3c" stroke="#fff" stroke-width="3"/><path d="M12 20.5l5.5 5.5L28 15" fill="none" stroke="#fff" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 40 40"><path d="M20 34S5 25 5 15a8 8 0 0 1 15-4 8 8 0 0 1 15 4c0 10-15 19-15 19z" fill="#ff5f7e" stroke="#fff" stroke-width="2.6"/></symbol>
+    <symbol id="i-paw" viewBox="0 0 40 40"><g fill="#a8693a" stroke="#6b3f1c" stroke-width="1.6"><ellipse cx="9" cy="18" rx="3.8" ry="5"/><ellipse cx="16" cy="10.5" rx="3.9" ry="5.2"/><ellipse cx="25" cy="10.5" rx="3.9" ry="5.2"/><ellipse cx="32" cy="18" rx="3.8" ry="5"/><path d="M20.5 18c5 0 10 6 10 11 0 4-3 5-5.500 4.300-3-.8-6-.8-9 0C13.500 34 10.500 33 10.500 29c0-5 5-11 10-11z"/></g></symbol>
     <symbol id="i-coin" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="url(#gC)" stroke="#b26c0c" stroke-width="2.5"/><circle cx="20" cy="20" r="11" fill="none" stroke="#c98612" stroke-width="2"/><path d="M14 22c0-6 6-9 6-13 0 4 6 7 6 13a6 6 0 0 1-12 0z" fill="#fff3b8" stroke="#c98612" stroke-width="1.6"/></symbol>
     <symbol id="i-gem" viewBox="0 0 40 40"><path d="M8 15 14 7h12l6 8-12 17z" fill="url(#gG)" stroke="#5b1590" stroke-width="2.3" stroke-linejoin="round"/><path d="M8 15h24M14 7l2 8 4 17M26 7l-2 8-4 17" fill="none" stroke="#f3d4ff" stroke-width="1.3" opacity=".8"/></symbol>
     <symbol id="i-hammer" viewBox="0 0 40 40"><rect x="17" y="14" width="6" height="22" rx="2" transform="rotate(-35 20 25)" fill="#c27a3a" stroke="#6b3d14" stroke-width="2"/><rect x="8" y="5" width="20" height="10" rx="3" transform="rotate(-35 18 10)" fill="#9aa6b8" stroke="#4a5262" stroke-width="2"/></symbol>
@@ -117,6 +121,7 @@ button{font:inherit;border:0;cursor:pointer;color:inherit}
 <div id="tchip"></div>
 <button class="big" id="goBoard" aria-label="Play the board"><svg viewBox="0 0 40 40"><use href="#i-play"/></svg><span class="lab tt">Play</span></button>
 <button id="restoreAll">Peek: restored town</button>
+<button class="roundb" id="dailyT" aria-label="Daily gifts and tasks"><svg viewBox="0 0 40 40"><use href="#i-cal"/></svg></button>
 <button class="roundb" id="bookT" aria-label="Collection book"><svg viewBox="0 0 40 40"><use href="#i-book"/></svg></button>
 
 <style>
@@ -242,6 +247,24 @@ button{font:inherit;border:0;cursor:pointer;color:inherit}
 #giftB{position:absolute;right:-8px;top:-14px;width:54px;height:54px;border-radius:16px;background:#fff;border:3px solid #fff;box-shadow:0 4px 0 #0003;display:grid;place-items:center;animation:hop 1.6s infinite;z-index:3}
 #giftB svg{width:40px;height:40px}
 #giftB span{position:absolute;right:-6px;top:-6px;min-width:22px;height:22px;border-radius:11px;background:#e8533f;color:#fff;border:2px solid #fff;font:900 12px/18px Nunito}
+#dailyT{left:calc(var(--sal) + 14px);top:calc(var(--sat) + 180px);width:44px;height:44px;border-radius:14px}#dailyT svg{width:31px;height:31px}
+@media (orientation:landscape) and (max-height:520px){#dailyT{left:calc(var(--sal) + 66px);top:calc(var(--sat) + 128px)}}.inroom #dailyT{display:none!important}
+.ord.dailyc{background:#fff3e2}.ord.dailyc b{color:#b0552a}
+.daily{max-height:calc(100dvh - 130px);overflow-y:auto;scrollbar-width:none;margin:-4px;padding:4px}.daily::-webkit-scrollbar{display:none}.daily h2{font-size:22px!important;margin:0 0 2px!important}.daily .sm{margin:0 0 8px!important;line-height:1.25}
+.dgs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+.dg{position:relative;border-radius:14px;background:#f8ead0;border:2px solid #ecd6ae;padding:4px 2px 5px;display:flex;flex-direction:column;align-items:center;gap:1px;font:800 11px/1.1 Nunito;color:#8a5a2b;min-height:78px}
+.dg b{font:400 12px "Lilita One";color:#a8743f}.dg img{width:36px;height:36px;object-fit:contain}.dg.wide{grid-column:2/5;grid-row:2;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:0 8px;background:linear-gradient(#ffeebc,#ffd98a);border-color:#f3bd55}.dg.wide b{width:100%;text-align:center}.dg.wide img{width:48px;height:48px}.dg.wide span{display:flex;flex-direction:column;text-align:left}.dg i{font-style:normal}
+.dgs{grid-template-columns:repeat(4,1fr)}.dg:nth-child(5){grid-column:1}.dg:nth-child(5),.dg:nth-child(6){grid-row:2}.dg:nth-child(6){grid-column:2}.dg.wide{grid-column:3/5}
+.dg.now{background:linear-gradient(#fff9e0,#ffe07a);border-color:#ffaa1d;box-shadow:0 0 0 3px #ffd75a88,0 4px 0 #d9901c;animation:glow2 1.3s ease-in-out infinite;color:#7a4a12}@keyframes glow2{50%{transform:scale(1.05)}}
+.dg.done{opacity:.72}.dg em{position:absolute;right:-5px;top:-5px}.dg em svg{width:22px;height:22px}
+.dts{display:flex;flex-direction:column;gap:6px;margin:4px 0 8px;text-align:left}
+.dt{display:flex;align-items:center;gap:8px;background:#fff;border:2px solid #ecd6ae;border-radius:14px;padding:5px 8px;min-height:50px}.dt.rdy{border-color:#7ec850;background:#f4fde9}.dt.got{opacity:.65}.dt.chest{background:linear-gradient(#ffeebc,#ffe0a0);border-color:#f3bd55}
+.di{width:36px;height:36px;flex:none;display:grid;place-items:center}.di svg,.di img{width:34px;height:34px;object-fit:contain}.dx{flex:1;min-width:0}.dx b{display:block;font:800 14px/1.15 Nunito;color:var(--ink)}
+.dp{position:relative;height:14px;border-radius:7px;background:#eadcc2;margin-top:3px;overflow:hidden}.dp i{position:absolute;inset:0 auto 0 0;background:linear-gradient(#9be06f,#5fb83c);border-radius:7px}.dp u{position:absolute;inset:0;text-decoration:none;text-align:center;font:800 11px/14px Nunito;color:#5a3a1c}
+.dw{font:800 13px Nunito;color:#8a5a2b;display:flex;align-items:center;gap:2px;flex-wrap:wrap}.dt .bi{width:18px;height:18px;vertical-align:-4px}.dt em svg{width:26px;height:26px}.dr{font:400 15px "Lilita One";color:#b89466;white-space:nowrap}
+.dt .claim{border:2px solid #fff;border-radius:12px;background:linear-gradient(#ffd75a,#ffaa1d);box-shadow:0 3px 0 #c47a0c;font-size:16px;padding:7px 11px;white-space:nowrap;animation:glow 1.4s ease-in-out infinite}
+@media (orientation:landscape) and (max-height:520px){#modal .card:has(.daily){max-width:740px;padding:10px 14px}.daily{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-height:calc(100dvh - 60px)}.daily .dt{min-height:42px;padding:3px 8px}.daily .dts{gap:5px;margin:4px 0 6px}#modal{padding:10px 20px}}
+.heart{width:26px;height:26px;animation:heart 1s ease-out both}.heart svg{width:100%;height:100%}@keyframes heart{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}20%{opacity:1;transform:translate(-50%,-70%) scale(1.1)}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),-90px) scale(.8)}}
 #modal{position:absolute;inset:0;z-index:75;background:#0005;display:none;align-items:center;justify-content:center;padding:20px}
 #modal.on{display:flex}
 #modal .card{width:100%;max-width:380px;background:var(--cream);border:4px solid #fff;border-radius:24px;padding:16px;text-align:center;box-shadow:0 10px 30px #0004;position:relative}
@@ -326,7 +349,7 @@ button{font:inherit;border:0;cursor:pointer;color:inherit}
 <div id="upd">Updating to the new version…</div>
 
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
-<script src="icons.js?v=e719b22a91"></script>
-<script type="module" src="app.js?v=e719b22a91"></script>
+<script src="icons.js?v=64e06cceeb"></script>
+<script type="module" src="app.js?v=64e06cceeb"></script>
 </body>
 </html>

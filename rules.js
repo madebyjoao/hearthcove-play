@@ -283,3 +283,75 @@ export function buySpot(S, room, spot, style) {
   S.energy += energy;
   return { energy, roomDone: rd, buildingDone: bd };
 }
+
+// ---------- daily gifts and daily tasks ----------
+// S.daily = { day, giftN (gifts opened so far), giftDay (day of the last one), tasks: [{ id, goal, have, got, k?, t? }], chest }
+// Days are the phone's own calendar days. A missed day never resets the calendar: you carry on where you stopped.
+export const dayKey = now => { const d = new Date(now); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
+export const msToTomorrow = now => { const d = new Date(now); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() - now; };
+export const TASK_E = 10, CHEST = { energy: 20, gems: 5 };
+export const chestCoins = S => 50 + 20 * S.lvl;
+// the gift for the nth opening (0-based): { energy, coins, gems, items: [board items], img, n }
+export function dailyGift(S, n) {
+  const day = n % 7, week = Math.floor(n / 7), roost = (S.plots.roost || 0) > 0;
+  switch (day) {
+    case 0: return { n: '30 energy', energy: 30, img: 'bolt2' };
+    case 1: { const c = 100 + 40 * S.lvl; return { n: c + ' coins', coins: c, img: 'coins_2' }; }
+    case 2: return { n: '2 storm jars', items: [{ k: 'bolt', t: 2 }, { k: 'bolt', t: 2 }], img: 'bolt3' };
+    case 3: return { n: '10 gems', gems: 10, img: 'Gems_Pile_Small' };
+    case 4: return { n: '50 energy', energy: 50, img: 'bolt4' };
+    case 5: return { n: '2 gold bars', items: [{ k: 'coin', t: 4 }, { k: 'coin', t: 4 }], img: 'bars_1' };
+    default: { const g = 20 + 5 * Math.min(week, 4), b = BREEDS[week % 3];
+      return { n: roost ? `Dragon egg, ${g} gems, 60 energy` : `Treasure chest, ${g} gems, 60 energy`, energy: 60, gems: g, items: [roost ? { k: b, t: 1 } : { k: 'coin', t: 5 }], img: roost ? `dr_${b}_1` : 'chest', big: 1 }; }
+  }
+}
+export const giftReady = S => !!S.daily && S.daily.giftDay < S.daily.day;
+export function claimGift(S) {
+  if (!giftReady(S)) return null;
+  const g = dailyGift(S, S.daily.giftN); S.daily.giftN++; S.daily.giftDay = S.daily.day;
+  S.energy += g.energy || 0; S.coins += g.coins || 0; S.gems += g.gems || 0; (g.items || []).forEach(c => S.gifts.push({ ...c })); return g;
+}
+// what each task counts, and when it may be picked. ctx.animals = animals living in town.
+const TASKS = {
+  serve: { goal: (S, r) => 3 + Math.floor(r * 3), n: t => `Serve ${t.goal} orders` },
+  merge: { goal: (S, r) => 25 + 5 * Math.floor(r * 4), n: t => `Merge ${t.goal} times` },
+  tap: { goal: (S, r) => 30 + 10 * Math.floor(r * 3), n: t => `Use generators ${t.goal} times` },
+  burn: { goal: (S, r) => 4 + Math.floor(r * 3), n: t => `Burn ${t.goal} items in the hearth fire` },
+  collect: { goal: (S, r) => 3 + Math.floor(r * 3), n: t => `Collect ${t.goal} coin, gem or energy items` },
+  make: { goal: () => 2, n: t => `Make ${t.goal} × ${CH[t.k].names[t.t]}` },
+  deco: { goal: () => 1, n: () => 'Decorate 1 spot in a room', ok: S => { const c = cheapestSpot(S); return c != null && c <= Math.max(S.coins, 250 + 60 * S.lvl); } },
+  hello: { goal: () => 3, n: t => `Say hello to ${t.goal} villagers in town` },
+  pet: { goal: () => 3, n: t => `Pet the animals ${t.goal} times`, ok: (S, ctx) => (ctx.animals || 0) > 0 },
+};
+export const taskText = t => TASKS[t.id].n(t);
+export function cheapestSpot(S) {
+  let m = null; for (const r of ROOMS) if (roomOpen(S, r)) for (const s of r.spots) if (S.rooms?.[r.id]?.[s] == null) { const c = spotCost(r, s); if (m == null || c < m) m = c; } return m;
+}
+export function newTasks(S, ctx = {}, rnd = Math.random, prev = []) {
+  const pick = pool => { let p = pool.filter(id => !TASKS[id].ok || TASKS[id].ok(S, ctx)); const q = p.filter(id => !prev.includes(id)); if (q.length) p = q; return p[Math.floor(rnd() * p.length)]; };
+  return ['serve', pick(['merge', 'tap', 'burn', 'collect']), pick(['deco', 'hello', 'pet', 'make'])].map(id => {
+    const t = { id, goal: TASKS[id].goal(S, rnd()), have: 0, got: 0 };
+    if (id === 'make') { const pool = ORDER_CHAINS.filter(k => S.unl[k]); t.k = pool[Math.floor(rnd() * pool.length)]; t.t = Math.min(maxTier(t.k), 5, 2 + Math.floor(S.lvl / 4)); }
+    return t;
+  });
+}
+// Call often: starts a new day when the date changes. Rewards you forgot to collect yesterday are paid out.
+// Returns null, or { paid } when a new day started.
+export function rollDaily(S, now, ctx = {}, rnd = Math.random) {
+  const day = dayKey(now), d = S.daily;
+  if (!d) { S.daily = { day, giftN: 0, giftDay: day - 1, tasks: newTasks(S, ctx, rnd), chest: 0 }; return { paid: 0 }; }
+  if (d.day - day > 1) { d.day = day; d.giftDay = Math.min(d.giftDay, day); return null; }   // the phone's clock had been far ahead
+  if (day <= d.day) return null;                                                          // same day, or the clock went back a little
+  let paid = 0; for (const t of d.tasks) if (t.have >= t.goal && !t.got) paid += TASK_E;
+  S.energy += paid; const prev = d.tasks.map(t => t.id);
+  d.day = day; d.tasks = newTasks(S, ctx, rnd, prev); d.chest = 0; return { paid };
+}
+// something happened: count it. Returns the tasks that were just finished.
+export function dailyHit(S, id, n = 1, k, t) {
+  const out = []; for (const x of S.daily?.tasks || []) if (x.id === id && x.have < x.goal && (id !== 'make' || (x.k === k && x.t === t))) { x.have = Math.min(x.goal, x.have + n); if (x.have >= x.goal) out.push(x); } return out;
+}
+export const taskReady = t => t.have >= t.goal && !t.got;
+export function claimTask(S, i) { const t = S.daily.tasks[i]; if (!t || !taskReady(t)) return 0; t.got = 1; S.energy += TASK_E; return TASK_E; }
+export const chestReady = S => !!S.daily && !S.daily.chest && S.daily.tasks.every(t => t.got);
+export function claimChest(S) { if (!chestReady(S)) return null; const c = { ...CHEST, coins: chestCoins(S) }; S.daily.chest = 1; S.energy += c.energy; S.gems += c.gems; S.coins += c.coins; return c; }
+export const dailyWaiting = S => !!S.daily && (giftReady(S) || S.daily.tasks.some(taskReady) || chestReady(S));

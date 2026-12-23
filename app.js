@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import * as R from './rules.js?v=e719b22a91';
-import {LOOK,STYLE_NAMES} from './rooms.js?v=e719b22a91';
-import {buildHouse,buildRuin,buildYard,mergeStatic,makeStyler,stepCritter,chimneyTops,houseHeight,HOUSES} from './houses.js?v=e719b22a91';
+import * as R from './rules.js?v=64e06cceeb';
+import {LOOK,STYLE_NAMES} from './rooms.js?v=64e06cceeb';
+import {buildHouse,buildRuin,buildYard,mergeStatic,makeStyler,stepCritter,chimneyTops,houseHeight,HOUSES} from './houses.js?v=64e06cceeb';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;
-const VERSION='0.8.1';
+const VERSION='0.9.0';
 const SAVE='hearthcove-preview-v1'; // keep this key: saves must survive updates
 $('ver').textContent='v'+VERSION;
 if(navigator.standalone)document.documentElement.classList.add('sa');
@@ -156,7 +156,7 @@ function tapCell(i){
   if(c.g){
     if(S.energy<=0){shake(i);$('pE').click();return}
     const j=nearestEmpty(i);if(j<0){toast('<div class="t tt">Board is full</div><div class="s tt">Burn or store something</div>');shake(i);return}
-    S.energy--;
+    S.energy--;hit('tap');
     const d=R.genDrop(c,Math.random,S);S.board[j]=d;discover(d.k,d.t,false);if(CH[d.k].dragon&&d.t===0)toast(`<img src="${icon(d)}" alt=""><div class="t tt">A dragon egg!</div><div class="s tt">Merge two to hatch it</div>`,1600);
     popItem(i);drawItem(j);flyOut(i,j);hud();select(i);after();return;
   }
@@ -169,7 +169,7 @@ function collect(i){
   const ch=CH[c.k];
   {
     const v=ch.val[c.t],p=cellCenter(i);
-    S.board[i]=null;drawItem(i);select(-1);
+    S.board[i]=null;drawItem(i);select(-1);hit('collect');
     if(c.k==='coin')fly(coinImg,p,'pC',()=>{S.coins+=v;hud();bump('pC');save()});
     else if(c.k==='gem')fly(gemImg,p,'pG',()=>{S.gems+=v;hud();bump('pG');save()});
     else fly(I.bolt1,p,'pE',()=>{S.energy+=v;hud();bump('pE');save()});
@@ -188,7 +188,7 @@ function move(a,b){
   if(k==='merge'||k==='unseal'){
     S.board[a]=null;S.board[b]={k:A.k,t:A.t+1};drawItem(a);drawItem(b,'pop');
     const p=cellCenter(b);burst(p.x,p.y,cs*(k==='unseal'?1.4:1.2));
-    discover(A.k,A.t+1);select(b);after();return;
+    hit('merge');hit('make',1,A.k,A.t+1);discover(A.k,A.t+1);select(b);after();return;
   }
   if(k==='gen'){
     const l=(A.l||1)+1;S.board[a]=null;S.board[b]={g:A.g,l};drawItem(a);drawItem(b,'pop');
@@ -235,7 +235,7 @@ grid.addEventListener('pointerup',endDrag);grid.addEventListener('pointercancel'
 function burn(i){
   const c=S.board[i];
   if(c.g||c.s||CH[c.k].collect||CH[c.k].dragon){toast(`<div class="t tt">Can't burn that</div><div class="s tt">${c.g?'Generators stay on the board':c.s?'Free it first':CH[c.k].dragon?'Dragons are too precious':'Tap it to collect instead'}</div>`);drawItem(i);return}
-  const e=R.burnItem(S,c);S.board[i]=null;drawItem(i);select(-1);
+  const e=R.burnItem(S,c);S.board[i]=null;drawItem(i);select(-1);hit('burn');
   const r=$('fireB').getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2,60);
   if(e)fly(I.bolt1,{x:r.left+r.width/2,y:r.top},'pE',()=>{hud();bump('pE')});
   after();
@@ -302,11 +302,54 @@ function openBook(){
 $('bookB').onclick=openBook;$('bookT').onclick=openBook;
 const bookDot=()=>{const any=R.BOOK.some(k=>R.bookDone(S,k)&&!S.trophy[k]);$('bookB').classList.toggle('dot',any);$('bookT').classList.toggle('dot',any)};
 
+/* daily gifts and tasks */
+const petCount=()=>town?town.animals().length:0;
+const dailyDot=()=>$('dailyT').classList.toggle('dot',R.dailyWaiting(S));
+let dailyQ=[],dailyT0=0;
+// count something you did; a finished task shows a short message once other messages are gone
+function hit(id,n=1,k,t){
+  const f=R.dailyHit(S,id,n,k,t);if(!f.length)return;dailyQ.push(...f);dailyDot();save();
+  clearTimeout(dailyT0);dailyT0=setTimeout(()=>{const x=dailyQ.pop();dailyQ=[];if(!x)return;const left=S.daily.tasks.filter(t=>t.have<t.goal).length;
+    toast(`<svg viewBox="0 0 40 40" width="76" height="76"><use href="#i-cal"/></svg><div class="t tt">Daily task done!</div><div class="s tt">${R.taskText(x)} · ${left?left+' to go':'the bonus chest is waiting'}</div>`,1900);if($('board').classList.contains('on')&&!drag)drawOrders()},1700);
+}
+function checkDay(){
+  const r=R.rollDaily(S,Date.now(),{animals:petCount()});if(!r)return;
+  save();dailyDot();if($('board').classList.contains('on')&&!drag)drawOrders();if($('modal').classList.contains('on')&&$('mBody').querySelector('.daily'))openDaily();
+  if(r.paid){hud();toast(`<div class="t tt">Yesterday's tasks</div><div class="s tt">+${r.paid} energy you hadn't collected</div>`,2400)}
+}
+const TASK_IC={serve:'coin',merge:'spark',tap:'bolt',burn:'fire',collect:'gem',make:'star',deco:'brush',hello:'door',pet:'paw'};
+const hms=ms=>{const m=Math.max(1,Math.ceil(ms/6e4)),h=Math.floor(m/60);return h?`${h} h ${m%60} min`:`${m} min`};
+const sv=(id,cl='bi')=>`<svg viewBox="0 0 40 40" class="${cl}"><use href="#i-${id}"/></svg>`;
+function openDaily(){
+  const d=S.daily,ready=R.giftReady(S),base=ready?d.giftN:d.giftN-1,week=Math.floor(Math.max(0,base)/7),today=((base%7)+7)%7;
+  const cells=[0,1,2,3,4,5,6].map(i=>{const g=R.dailyGift(S,week*7+i),done=i<today||(i===today&&!ready),now=i===today&&ready;
+    return `<${now?'button id="gNow"':'div'} class="dg${done?' done':''}${now?' now':''}${g.big?' wide':''}"><b>Day ${i+1}</b><img src="${I[g.img]}" alt=""><span>${g.big?g.n.split(', ').map(x=>`<i>${x}</i>`).join(''):g.n}</span>${done?`<em>${sv('check')}</em>`:''}</${now?'button':'div'}>`}).join('');
+  const rows=d.tasks.map((t,i)=>{const r=R.taskReady(t);
+    return `<div class="dt${t.got?' got':''}${r?' rdy':''}"><span class="di">${t.id==='make'?`<img src="${I[CH[t.k].items[t.t]]}" alt="">`:t.id==='hello'?`<img src="${I.v_Barbarian}" alt="">`:sv(TASK_IC[t.id],'')}</span><div class="dx"><b>${R.taskText(t)}</b><div class="dp"><i style="width:${Math.round(100*t.have/t.goal)}%"></i><u>${t.have}/${t.goal}</u></div></div>
+      ${t.got?`<em>${sv('check')}</em>`:r?`<button class="claim tt" data-i="${i}">${sv('bolt')}${R.TASK_E}</button>`:`<span class="dr">${sv('bolt')}${R.TASK_E}</span>`}</div>`}).join('');
+  const got=d.tasks.filter(t=>t.got).length,cr=R.chestReady(S);
+  const chest=`<div class="dt chest${d.chest?' got':''}${cr?' rdy':''}"><span class="di"><img src="${I.chest}" alt=""></span><div class="dx"><b>Bonus chest</b><div class="dw">${sv('bolt')}${R.CHEST.energy} ${sv('gem')}${R.CHEST.gems} ${sv('coin')}${R.chestCoins(S)}</div></div>
+    ${d.chest?`<em>${sv('check')}</em>`:cr?'<button class="claim tt" id="dChest">Open</button>':`<span class="dr">${got}/3</span>`}</div>`;
+  modal(`<div class="daily"><div><h2 class="tt">Daily gifts</h2><p class="sm">${ready?'Tap today\'s gift to open it.':'Come back tomorrow for the next one.'} Missing a day is fine, you carry on where you stopped.</p><div class="dgs">${cells}</div></div>
+    <div><h2 class="tt">Today's tasks</h2><div class="dts">${rows}${chest}</div><p class="sm">New tasks in ${hms(R.msToTomorrow(Date.now()))}</p></div></div>`);
+  const at=e=>{const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}};
+  const pay=(p,g)=>{burst(p.x,p.y,80);const go=(src,id,n)=>n&&fly(src,p,id,()=>{hud();bump(id)});go(I.bolt1,'pE',g.energy);go(coinImg,'pC',g.coins);go(gemImg,'pG',g.gems);save();dailyDot()};
+  const gn=$('gNow');if(gn)gn.onclick=()=>{const p=at(gn),g=R.claimGift(S);if(!g)return;pay(p,g);openDaily();
+    toast(`<img src="${I[g.img]}" alt=""><div class="t tt">${g.n}!</div>${g.items?'<div class="s tt">Items are waiting on the board</div>':''}`,2000);refreshBoard()};
+  $('mBody').querySelectorAll('.dt .claim[data-i]').forEach(b=>b.onclick=()=>{const p=at(b),e=R.claimTask(S,+b.dataset.i);if(!e)return;pay(p,{energy:e});openDaily();refreshBoard()});
+  const cb=$('dChest');if(cb)cb.onclick=()=>{const p=at(cb),c=R.claimChest(S);if(!c)return;pay(p,c);openDaily();refreshBoard();toast(`<img src="${I.chest_coins||I.chest}" alt=""><div class="t tt">Bonus chest!</div><div class="s tt">+${c.energy} energy, +${c.gems} gems, +${c.coins} coins</div>`,2200)};
+}
+function refreshBoard(){if($('board').classList.contains('on')){drawOrders();if(S.gifts.length)setTimeout(placeGifts,900)}}
+$('dailyT').onclick=openDaily;
+setInterval(()=>{if(S&&town)checkDay()},5000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S&&town)checkDay()});
+
 /* orders */
 function drawOrders(){
   while(S.orders.length<4)S.orders.push(R.newOrder(S));
   const h=R.have(S);
   const gift=S.gifts.length?`<div class="ord giftc"><svg viewBox="0 0 40 40"><use href="#i-gift"/></svg><b>${S.gifts.length} gift${S.gifts.length>1?'s':''} from town</b><button class="tt" id="giftP">Place</button></div>`:'';
+  const dcard=R.dailyWaiting(S)?`<div class="ord giftc dailyc"><svg viewBox="0 0 40 40"><use href="#i-cal"/></svg><b>Daily reward</b><button class="tt" id="dailyP">Open</button></div>`:'';
   // orders you can serve right now jump to the front (keeping their order otherwise)
   const list=[...S.orders.filter(o=>R.orderReady(o,h)),...S.orders.filter(o=>!R.orderReady(o,h))];
   const readyIds=list.filter(o=>R.orderReady(o,h)).map(o=>o.id).join();
@@ -318,7 +361,7 @@ function drawOrders(){
     <div class="rw"><span><svg viewBox="0 0 40 40"><use href="#i-coin"/></svg>${Math.round(o.coins*R.goldMult(S))}</span>${o.egg?`<span><img src="${I['dr_'+o.egg+'_0']}" alt="egg"></span>`:''}<span><svg viewBox="0 0 40 40"><use href="#i-bolt"/></svg>${o.e}</span><span><svg viewBox="0 0 40 40"><use href="#i-star"/></svg>${o.xp}</span></div>
     <button class="serve tt" data-id="${o.id}">Serve</button></div>`});
   const nr=readyIds?readyIds.split(',').length:0;
-  $('orders').innerHTML=cards.slice(0,nr).join('')+gift+cards.slice(nr).join('');
+  $('orders').innerHTML=cards.slice(0,nr).join('')+gift+dcard+cards.slice(nr).join('');
   // when a new order becomes ready, scroll the row back so it shows
   if(readyIds&&readyIds!==lastReady){const el=$('orders');el.scrollTo({left:0,top:0,behavior:'smooth'})}
   lastReady=readyIds;
@@ -330,6 +373,7 @@ function markWanted(){
 }
 $('orders').addEventListener('click',e=>{
   if(e.target.closest('#giftP')){placeGifts();return}
+  if(e.target.closest('#dailyP')){openDaily();return}
   const card0=e.target.closest('.ord');
   const b=e.target.closest('.serve');
   if(!b){if(card0&&!card0.classList.contains('giftc')){const o=S.orders.find(x=>x.id==card0.dataset.id);if(o){const w=o.wants[0];$('infIc').src=I[CH[w.k].items[w.t]];$('infIc').style.visibility='';
@@ -338,7 +382,7 @@ $('orders').addEventListener('click',e=>{
   const card=b.closest('.ord'),cr=card.getBoundingClientRect();
   o.wants.forEach(w=>{const i=S.board.findIndex(c=>c&&!c.g&&!c.s&&c.k===w.k&&c.t===w.t);if(i>=0){const p=cellCenter(i);S.board[i]=null;drawItem(i);
     flyTo(I[CH[w.k].items[w.t]],p,{getBoundingClientRect:()=>({left:cr.left,top:cr.top,width:60,height:60})})}});
-  const oc=Math.round(o.coins*R.goldMult(S));S.orders=S.orders.filter(x=>x!==o);S.coins+=oc;S.energy+=o.e;if(o.egg)S.gifts.push({k:o.egg,t:0});const ups=R.addXp(S,o.xp);save();
+  const oc=Math.round(o.coins*R.goldMult(S));S.orders=S.orders.filter(x=>x!==o);S.coins+=oc;S.energy+=o.e;if(o.egg)S.gifts.push({k:o.egg,t:0});const ups=R.addXp(S,o.xp);hit('serve');save();
   setTimeout(()=>{
     card.classList.add('out');
     const p={x:cr.left+cr.width/2,y:cr.top+cr.height/2};
@@ -350,13 +394,13 @@ $('orders').addEventListener('click',e=>{
   },500);
   select(-1);
 });
-function after(){drawOrders();markWanted();hud();drawBar();bookDot();save()}
+function after(){drawOrders();markWanted();hud();drawBar();bookDot();dailyDot();save()}
 
 $('goTown').onclick=()=>showView('town');
 $('goBoard').onclick=()=>showView('board');
 function showView(v){
   const b=v==='board';if(b&&town&&town.inside())town.exit();$('board').classList.toggle('on',b);
-  ['goBoard','restoreAll','tchip','marks','bookT'].forEach(id=>$(id).style.display=b?'none':'');
+  ['goBoard','restoreAll','tchip','marks','bookT','dailyT'].forEach(id=>$(id).style.display=b?'none':'');
   closeSheet();closeModal();
   if(b){layout();drawBoard();drawOrders();markWanted();layout();setTimeout(placeGifts,400)}
   else{town&&town.refresh()}
@@ -707,6 +751,7 @@ async function startTown(){
   const ray=new THREE.Raycaster();
   function pick(x,y){const r=wrap.getBoundingClientRect();ray.setFromCamera({x:(x-r.left)/r.width*2-1,y:-(y-r.top)/r.height*2+1},cam);
     const wh=ray.intersectObjects(walkPick,false)[0];if(wh){talk(wh.object.userData.walker);return}
+    const ah=petAt(x-r.left,y-r.top);if(ah){petIt(ah,x,y);return}
     const h=ray.intersectObjects(pickables,false)[0];if(h&&h.object.userData.plot)openPlot(h.object.userData.plot);else closeSheet()}
 
   // markers
@@ -843,7 +888,14 @@ async function startTown(){
       w.o.position.copy(a.lerp(b,w.t)).add(side);w.o.rotation.y=Math.atan2(d.x,d.z);
     }
   }
-  function talk(name){const w=walkers.find(x=>x.name===name);if(w){w.wait=3;setWalking(w,false);w.face=new THREE.Vector3(cam.position.x,0,cam.position.z);if(w.cheer){w.cheer.reset().setLoop(THREE.LoopOnce,1).play();w.cheer.weight=1;setTimeout(()=>w.cheer&&(w.cheer.weight=0),1400)}}
+  // tapping an animal pets it: nearest one within a finger's width of the tap
+  function petAt(x,y){const w=wrap.clientWidth,h=wrap.clientHeight,v=new THREE.Vector3();let best=null,bd=1e9;
+    for(const c of critters){c.o.getWorldPosition(v);v.y+=.16;v.project(cam);if(v.z>1)continue;const d=Math.hypot((v.x+1)/2*w-x,(1-v.y)/2*h-y),lim=Math.max(20,Math.min(40,900/rig.dist));if(d<lim&&d<bd){bd=d;best=c}}return best}
+  const SAY={Horse:'Neigh!',Cow:'Moo!',Sheep:'Baa!',Pig:'Oink!',Llama:'Hmmm!',Pug:'Woof!',Dog:'Woof!',Cat:'Meow!'};
+  function petIt(c,x,y){const now=performance.now();c.to=null;c.wait=2.5;
+    for(let k=0;k<5;k++){const e=document.createElement('div');e.className='fx heart';e.innerHTML='<svg viewBox="0 0 40 40"><use href="#i-heart"/></svg>';e.style.cssText=`left:${x+(Math.random()-.5)*34}px;top:${y-8}px;--dx:${(Math.random()-.5)*50}px;animation-delay:${k*90}ms`;document.body.appendChild(e);setTimeout(()=>e.remove(),1500)}
+    toast(`<div class="t tt">${SAY[c.kind]||'!'}</div>`,900);if(now-(c.petted||-1e9)>1500){c.petted=now;hit('pet')}}
+  function talk(name){hit('hello');const w=walkers.find(x=>x.name===name);if(w){w.wait=3;setWalking(w,false);w.face=new THREE.Vector3(cam.position.x,0,cam.position.z);if(w.cheer){w.cheer.reset().setLoop(THREE.LoopOnce,1).play();w.cheer.weight=1;setTimeout(()=>w.cheer&&(w.cheer.weight=0),1400)}}
     toast(`<div class="t tt">${name}</div><div class="s tt">${LINES[Math.floor(Math.random()*LINES.length)]}</div>`,2200)}
   // gulls circling over the island
   const gullM=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.8}),tipM=new THREE.MeshStandardMaterial({color:0x4a4f5a,roughness:.8}),beakM=new THREE.MeshStandardMaterial({color:0xffb43a});
@@ -1352,7 +1404,7 @@ async function startTown(){
   function buy(spot){
     const room=roomOf(),style=inside.preview.style,own=S.rooms?.[room.id]?.[spot]!=null;
     if(!own&&S.coins<R.spotCost(room,spot)){toast('<div class="t tt">Not enough coins</div><div class="s tt">Serve orders on the board</div>');return}
-    const res=R.buySpot(S,room,spot,style);if(!res)return;
+    const res=R.buySpot(S,room,spot,style);if(!res)return;if(!own)hit('deco');
     inside.preview=null;$('pick').classList.remove('on');inside.anim=own?null:spot;save();hud();
     if(own){buildSpot(room,spot);return}
     const a=LOOK[room.id].anchor[spot],ro=house.rooms[room.id].pos;v3.set(a[0]+ro.x,a[1]+ro.y,a[2]+ro.z).project(rCam);const p={x:(v3.x+1)/2*wrap.clientWidth,y:(1-v3.y)/2*wrap.clientHeight};
@@ -1377,6 +1429,7 @@ async function startTown(){
   function tune(d){if(d>.2)return;if(d>.027){slow++;fast=0}else{fast++;if(slow)slow-=.25}
     if(slow>50&&PR>1.1){PR=Math.max(1,PR-.25);RD.setPixelRatio(PR);resize();slow=0}
     else if(fast>1500&&PR<PR0){PR=Math.min(PR0,PR+.25);RD.setPixelRatio(PR);resize();fast=0}}
+  const r0=()=>({x:innerWidth,y:innerHeight});
   const T0={paused:!!window.__testPause,time:0};                 // tests pause the loop and step it themselves
   function tick(dt){
     const t=T0.time+=dt;
@@ -1406,15 +1459,17 @@ async function startTown(){
     RD.render(scene,cam);placeMarks();
   }
   frame();
-  town={animals:()=>critters.map(c=>({kind:c.kind,x:c.o.position.x,z:c.o.position.z,idle:!!c.idle})),room:k=>focusRoom(k),rebuild(){PLOTS.forEach(p=>setPlot(p,false));buildMarks()},inside:()=>inside,enter:enterBuilding,exit:exitRoom,pick:s=>openPick(s),buy:s=>buy(s),resize:townResize,open:id=>openPlot(PLOTS.find(p=>p.id===id)),refresh(){buildMarks();resize()},dragons,life:()=>({walkers:walkers.map(w=>[w.name,+w.o.position.x.toFixed(1),+w.o.position.z.toFixed(1)]),gulls:gulls.length,boat:[+sailer.position.x.toFixed(1),+sailer.position.z.toFixed(1)],head:(()=>{const d=new THREE.Vector3(1,0,0).applyQuaternion(sailer.quaternion);return [+d.x.toFixed(2),+d.z.toFixed(2)]})(),puffs:puffsS.length,fan:plotObj.windmill.children.some(c=>c.userData.part==='fan')}),reopen(){if(openP&&sheet.classList.contains('on'))openPlot(openP)}};
+  town={animalScreen:()=>critters.map(c=>{const v=c.o.getWorldPosition(new THREE.Vector3());v.y+=.16;v.project(cam);const r=wrap.getBoundingClientRect();return {kind:c.kind,x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}}).filter(a=>a.x>90&&a.x<r0().x-90&&a.y>(innerHeight<500?90:230)&&a.y<r0().y-110),animals:()=>critters.map(c=>({kind:c.kind,x:c.o.position.x,z:c.o.position.z,idle:!!c.idle})),room:k=>focusRoom(k),rebuild(){PLOTS.forEach(p=>setPlot(p,false));buildMarks()},inside:()=>inside,enter:enterBuilding,exit:exitRoom,pick:s=>openPick(s),buy:s=>buy(s),resize:townResize,open:id=>openPlot(PLOTS.find(p=>p.id===id)),refresh(){buildMarks();resize()},dragons,life:()=>({walkers:walkers.map(w=>[w.name,+w.o.position.x.toFixed(1),+w.o.position.z.toFixed(1)]),gulls:gulls.length,boat:[+sailer.position.x.toFixed(1),+sailer.position.z.toFixed(1)],head:(()=>{const d=new THREE.Vector3(1,0,0).applyQuaternion(sailer.quaternion);return [+d.x.toFixed(2),+d.z.toFixed(2)]})(),puffs:puffsS.length,fan:plotObj.windmill.children.some(c=>c.userData.part==='fan')}),reopen(){if(openP&&sheet.classList.contains('on'))openPlot(openP)}};
   window.__town=Object.assign(T0,{RD,scene,cam,rig,goal,boats,tick,rScene,rCam,step(sec,fps=12){T0.paused=true;const r=RD.render;RD.render=()=>{};for(let k=0;k<sec*fps;k++)tick(1/fps);RD.render=r;tick(.001);return {calls:RD.info.render.calls,tris:RD.info.render.triangles}}});
   $('lbar').style.width='100%';setTimeout(()=>$('loading').remove(),150);
+  // first look at the calendar: returning players see today's gift as soon as the town is up
+  checkDay();dailyDot();if(R.giftReady(S)&&(S.lvl>1||S.daily.giftN>0)&&!window.__testPause)setTimeout(()=>{if(!inside&&!$('modal').classList.contains('on')&&!$('board').classList.contains('on'))openDaily()},900);
 }
 
 /* boot */
 S=load();
 hud();drawOrders();
-window.__S=()=>S;window.__hc={town:()=>town,tapCell,openBook,sendToRoost,placeGifts,showView,after,drawBoard};
+window.__S=()=>S;window.__hc={town:()=>town,openDaily,checkDay,hit,tapCell,openBook,sendToRoost,placeGifts,showView,after,drawBoard};
 startTown().catch(e=>{$('lmsg').textContent='Could not load: '+e.message;console.error(e)});
 if(location.hash==='#board')showView('board');
 }
