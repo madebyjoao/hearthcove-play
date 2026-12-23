@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import * as R from './rules.js?v=d58974c661';
-import {LOOK,STYLE_NAMES} from './rooms.js?v=d58974c661';
-import {buildHouse,buildRuin,buildYard,mergeStatic,makeStyler,stepCritter,chimneyTops,houseHeight,HOUSES,piece} from './houses.js?v=d58974c661';
-import {grandPieces} from './grand.js?v=d58974c661';
+import * as R from './rules.js?v=1e4978b6e5';
+import {LOOK,STYLE_NAMES} from './rooms.js?v=1e4978b6e5';
+import {buildHouse,buildRuin,buildYard,mergeStatic,makeStyler,stepCritter,chimneyTops,houseHeight,HOUSES,piece} from './houses.js?v=1e4978b6e5';
+import {grandPieces} from './grand.js?v=1e4978b6e5';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;
-const VERSION='0.10.0';
+const VERSION='0.10.1';
 const SAVE='hearthcove-preview-v1'; // keep this key: saves must survive updates
 $('ver').textContent='v'+VERSION;
 if(navigator.standalone)document.documentElement.classList.add('sa');
@@ -428,13 +428,15 @@ async function townBuffer(){
     for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;bar.style.width=(10+80*got/total)+'%'}
     const u=new Uint8Array(got);let o=0;for(const p of parts){u.set(p,o);o+=p.length}return u.buffer;
   }catch(e){
-    await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='assets/town.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});
+    await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='assets/town.js'+vq('town');sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});
     bar.style.width='80%';return b64ToBuf(window.TOWN_GLB);
   }
 }
+// the ?v= must be the same one sw.js saved, or offline play breaks and updates show old models (build.mjs fills in GV)
+const GV={"town":"138ea14769","extra":"de9ee586e4","interior":"065227171a","house":"42966da485","nature":"82b0b8f622"};const vq=f=>GV[f]?'?v='+GV[f]:'';
 async function glbBuffer(f,v){
-  try{const r=await fetch('assets/'+f+'.glb');if(!r.ok)throw 0;return await r.arrayBuffer()}
-  catch(e){await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='assets/'+f+'.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});return b64ToBuf(window[v])}
+  try{const r=await fetch('assets/'+f+'.glb'+vq(f));if(!r.ok)throw 0;return await r.arrayBuffer()}
+  catch(e){await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='assets/'+f+'.js'+vq(f);sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});return b64ToBuf(window[v])}
 }
 const extraBuffer=()=>glbBuffer('extra','EXTRA_GLB');
 function b64ToBuf(b){const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer}
@@ -968,7 +970,7 @@ async function startTown(){
   async function loadInterior(){
     if(ilib)return;
     let buf;try{const r=await fetch('assets/interior.glb?v=065227171a');if(!r.ok)throw 0;buf=await r.arrayBuffer()}
-    catch(e){await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='assets/interior.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});buf=b64ToBuf(window.INTERIOR_GLB)}
+    catch(e){await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='assets/interior.js'+vq('interior');sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});buf=b64ToBuf(window.INTERIOR_GLB)}
     const g=await new GLTFLoader().parseAsync(buf,'');ilib={_anims:g.animations};
     g.scene.children.forEach(c=>{ilib[c.name]=c;c.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}})});
   }
