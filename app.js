@@ -1,14 +1,17 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import * as R from './rules.js?v=e4ec79bf23';
-import {LOOK,STYLE_NAMES} from './rooms.js?v=e4ec79bf23';
-import {buildHouse,buildRuin,buildYard,mergeStatic,makeStyler,stepCritter,chimneyTops,houseHeight,HOUSES,piece} from './houses.js?v=e4ec79bf23';
-import {grandPieces} from './grand.js?v=e4ec79bf23';
+import * as R from './rules.js?v=9f5304321f';
+import {LOOK,STYLE_NAMES} from './rooms.js?v=9f5304321f';
+import {buildHouse,buildRuin,buildYard,mergeStatic,makeStyler,stepCritter,chimneyTops,houseHeight,HOUSES,piece} from './houses.js?v=9f5304321f';
+import {grandPieces} from './grand.js?v=9f5304321f';
+import {makeSky} from './sky.js?v=9f5304321f';
+import * as FE from './fest.js?v=9f5304321f';
+import {festUI} from './festui.js?v=9f5304321f';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;
-const VERSION='0.10.2';
+const VERSION='0.11.0';
 const SAVE='hearthcove-preview-v1'; // keep this key: saves must survive updates
 $('ver').textContent='v'+VERSION;
 if(navigator.standalone)document.documentElement.classList.add('sa');
@@ -38,6 +41,15 @@ window.claude?.hot?.snapshot?.(()=>S);
 
 /* ---------- HUD ---------- */
 const fmt=n=>n.toLocaleString('en-US');
+/* settings: tap your portrait */
+function openSettings(){
+  S.set||={};const on=(k,d)=>S.set[k]??d,day=on('tod','auto')==='day',snow=on('snow',1)!==0;
+  modal(`<h2 class="tt">Level ${S.lvl}</h2><p class="sm">${S.xp} of ${R.xpNeed(S.lvl)} stars to the next level</p><div class="setl">
+    <button class="setr${day?'':' on'}" data-k="tod"><b>Day and night<small>${day?'It is always daytime':'Follows the time on your phone'}</small></b><i>${day?'Off':'On'}</i></button>
+    <button class="setr${snow?' on':''}" data-k="snow"><b>Snow in winter<small>December to February</small></b><i>${snow?'On':'Off'}</i></button></div><p class="sm" style="margin:8px 0 0">Version ${VERSION}</p>`);
+  $('mBody').querySelectorAll('.setr').forEach(b=>b.onclick=()=>{if(b.dataset.k==='tod')S.set.tod=day?'auto':'day';else S.set.snow=snow?0:1;save();town&&town.sky.options(S.set);town&&town.festDeco();openSettings()});
+}
+$('ava').parentElement.onclick=openSettings;
 $('ava').innerHTML=`<img src="${I.v_Rogue}" alt="">`;
 function hud(){
   $('vE').textContent=S.energy;$('vC').textContent=fmt(S.coins);$('vG').textContent=fmt(S.gems);$('lvl').textContent=S.lvl;
@@ -92,6 +104,7 @@ function flyTo(src,from,el,done,size=40){
 }
 const fly=(src,from,toId,done)=>{const r=$(toId).getBoundingClientRect();flyTo(src,from,{getBoundingClientRect:()=>({left:r.left,top:r.top,width:28,height:r.height})},done)};
 const coinImg='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="#ffc83a" stroke="#b26c0c" stroke-width="2.5"/><circle cx="20" cy="20" r="11" fill="none" stroke="#c98612" stroke-width="2"/></svg>');
+const flakeImg='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">'+document.getElementById('i-flake').innerHTML+'</svg>');
 const gemImg='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><path d="M8 15 14 7h12l6 8-12 17z" fill="#b44ee6" stroke="#5b1590" stroke-width="2.3" stroke-linejoin="round"/></svg>');
 
 /* ---------- BOARD ---------- */
@@ -318,9 +331,20 @@ function hit(id,n=1,k,t){
     toast(`<svg viewBox="0 0 40 40" width="76" height="76"><use href="#i-cal"/></svg><div class="t tt">Daily task done!</div><div class="s tt">${R.taskText(x)} · ${left?left+' to go':'the bonus chest is waiting'}</div>`,1900);if($('board').classList.contains('on')&&!drag)drawOrders()},1700);
 }
 function checkDay(){
+  checkFest();
   const r=R.rollDaily(S,Date.now(),{animals:petCount()});if(!r)return;
   save();dailyDot();if($('board').classList.contains('on')&&!drag)drawOrders();if($('modal').classList.contains('on')&&$('mBody').querySelector('.daily'))openDaily();
   if(r.paid){hud();toast(`<div class="t tt">Yesterday's tasks</div><div class="s tt">+${r.paid} energy you hadn't collected</div>`,2400)}
+}
+/* winter festival: its own board (festui.js); this opens, refreshes and closes it with the calendar */
+const fest=festUI({S:()=>S,I,toast,burst,fly,flyTo,hud,bump,save,modal,closeModal,coinImg,gemImg,now:()=>festNow().getTime(),deco:()=>town&&town.festDeco(),see(){showView('town');fest.button();town&&town.lookPlaza()},back:b=>{hud();if(b){drawOrders();markWanted()}else town&&town.refresh()}});
+function festHello(){S.fest.hi=1;save();modal(`<div class="fw"><h2 class="tt">Winter festival!</h2><img class="big" src="${I.christmas_tree_decorated}" alt=""><p>Until 6 January. Serve orders to earn snowflakes, then spend them on the festival's own frozen board. Merge next to ice to melt it.<br><b>Win decorations your town keeps.</b></p><button class="btn tt" id="fGo">Take a look</button></div>`);$('fGo').onclick=()=>{closeModal();fest.open()}}
+let festFix=null;const festNow=()=>festFix||new Date();
+function checkFest(){
+  const d=festNow(),r=FE.festTick(S,d,R.dayKey(d.getTime()));fest.button();if(!r.ev)return;save();
+  if(r.ev==='over'){if(fest.isOpen())fest.close();hud();toast(`<div class="t tt">The festival is over</div><div class="s tt">${r.coins?`+${r.coins} coins for your last snowflakes. `:''}See you next winter!</div>`,3200)}
+  if(r.ev==='day')toast(`<img src="${flakeImg}" alt=""><div class="t tt">+${FE.FDAY} snowflakes</div><div class="s tt">for the Winter festival</div>`,1800);
+  if($('board').classList.contains('on')&&!drag)drawOrders();
 }
 const TASK_IC={serve:'coin',merge:'spark',tap:'bolt',burn:'fire',collect:'gem',make:'star',deco:'brush',hello:'door',pet:'paw'};
 const hms=ms=>{const m=Math.max(1,Math.ceil(ms/6e4)),h=Math.floor(m/60);return h?`${h} h ${m%60} min`:`${m} min`};
@@ -355,6 +379,7 @@ function drawOrders(){
   const h=R.have(S);
   const gift=S.gifts.length?`<div class="ord giftc"><svg viewBox="0 0 40 40"><use href="#i-gift"/></svg><b>${S.gifts.length} gift${S.gifts.length>1?'s':''} from town</b><button class="tt" id="giftP">Place</button></div>`:'';
   const dcard=R.dailyWaiting(S)?`<div class="ord giftc dailyc"><svg viewBox="0 0 40 40"><use href="#i-cal"/></svg><b>Daily reward</b><button class="tt" id="dailyP">Open</button></div>`:'';
+  const fcard=S.fest&&!S.fest.tree&&S.fest.fl>=5?`<div class="ord giftc festc"><svg viewBox="0 0 40 40"><use href="#i-flake"/></svg><b>Festival: ${S.fest.fl}</b><button class="tt" id="festP">Open</button></div>`:'';
   // orders you can serve right now jump to the front (keeping their order otherwise)
   const list=[...S.orders.filter(o=>R.orderReady(o,h)),...S.orders.filter(o=>!R.orderReady(o,h))];
   const readyIds=list.filter(o=>R.orderReady(o,h)).map(o=>o.id).join();
@@ -363,10 +388,10 @@ function drawOrders(){
     const ws=o.wants.map(w=>{const k=w.k+w.t;const ok=m[k]>0;if(ok)m[k]--;return `<div class="w${ok?' ok':''}"><img src="${I[CH[w.k].items[w.t]]}" alt="${CH[w.k].names[w.t]}"></div>`}).join('');
     const rd=R.orderReady(o,h);
     return `<div class="ord${rd?' ready':''}" data-id="${o.id}"><div class="pt"><img src="${I[o.v]}" alt=""></div><div class="nm">${o.n}</div><div class="wants">${ws}</div>
-    <div class="rw"><span><svg viewBox="0 0 40 40"><use href="#i-coin"/></svg>${Math.round(o.coins*R.goldMult(S))}</span>${o.egg?`<span><img src="${I['dr_'+o.egg+'_0']}" alt="egg"></span>`:''}<span><svg viewBox="0 0 40 40"><use href="#i-bolt"/></svg>${o.e}</span><span><svg viewBox="0 0 40 40"><use href="#i-star"/></svg>${o.xp}</span></div>
+    <div class="rw"><span><svg viewBox="0 0 40 40"><use href="#i-coin"/></svg>${Math.round(o.coins*R.goldMult(S))}</span>${o.egg?`<span><img src="${I['dr_'+o.egg+'_0']}" alt="egg"></span>`:''}<span><svg viewBox="0 0 40 40"><use href="#i-bolt"/></svg>${o.e}</span><span><svg viewBox="0 0 40 40"><use href="#i-star"/></svg>${o.xp}</span>${S.fest&&!S.fest.tree?`<span class="fk"><svg viewBox="0 0 40 40"><use href="#i-flake"/></svg>${FE.flakesFor(o)}</span>`:''}</div>
     <button class="serve tt" data-id="${o.id}">Serve</button></div>`});
   const nr=readyIds?readyIds.split(',').length:0;
-  $('orders').innerHTML=cards.slice(0,nr).join('')+gift+dcard+cards.slice(nr).join('');
+  $('orders').innerHTML=cards.slice(0,nr).join('')+gift+dcard+fcard+cards.slice(nr).join('');
   // when a new order becomes ready, scroll the row back so it shows
   if(readyIds&&readyIds!==lastReady){const el=$('orders');el.scrollTo({left:0,top:0,behavior:'smooth'})}
   lastReady=readyIds;
@@ -379,6 +404,7 @@ function markWanted(){
 $('orders').addEventListener('click',e=>{
   if(e.target.closest('#giftP')){placeGifts();return}
   if(e.target.closest('#dailyP')){openDaily();return}
+  if(e.target.closest('#festP')){fest.open();return}
   const card0=e.target.closest('.ord');
   const b=e.target.closest('.serve');
   if(!b){if(card0&&!card0.classList.contains('giftc')){const o=S.orders.find(x=>x.id==card0.dataset.id);if(o){const w=o.wants[0];$('infIc').src=I[CH[w.k].items[w.t]];$('infIc').style.visibility='';
@@ -387,25 +413,26 @@ $('orders').addEventListener('click',e=>{
   const card=b.closest('.ord'),cr=card.getBoundingClientRect();
   o.wants.forEach(w=>{const i=S.board.findIndex(c=>c&&!c.g&&!c.s&&c.k===w.k&&c.t===w.t);if(i>=0){const p=cellCenter(i);S.board[i]=null;drawItem(i);
     flyTo(I[CH[w.k].items[w.t]],p,{getBoundingClientRect:()=>({left:cr.left,top:cr.top,width:60,height:60})})}});
-  const oc=Math.round(o.coins*R.goldMult(S));S.orders=S.orders.filter(x=>x!==o);S.coins+=oc;S.energy+=o.e;if(o.egg)S.gifts.push({k:o.egg,t:0});const ups=R.addXp(S,o.xp);hit('serve');save();
+  const oc=Math.round(o.coins*R.goldMult(S));S.orders=S.orders.filter(x=>x!==o);S.coins+=oc;S.energy+=o.e;if(o.egg)S.gifts.push({k:o.egg,t:0});const ups=R.addXp(S,o.xp),fk=FE.earnFlakes(S,o);hit('serve');save();
   setTimeout(()=>{
     card.classList.add('out');
     const p={x:cr.left+cr.width/2,y:cr.top+cr.height/2};
     $('vC').textContent=fmt(S.coins-oc);$('vE').textContent=S.energy-o.e;
     fly(coinImg,p,'pC',()=>{hud();bump('pC')});
     setTimeout(()=>fly(I.bolt1,p,'pE',()=>{hud();bump('pE')}),120);
+    if(fk)setTimeout(()=>flyTo(flakeImg,p,{getBoundingClientRect:()=>({left:innerWidth/2-14,top:cr.bottom-20,width:28,height:28})},()=>{},34),240);
     levelUps(ups);
     setTimeout(()=>{after();if(o.egg)placeGifts()},350);
   },500);
   select(-1);
 });
-function after(){drawOrders();markWanted();hud();drawBar();bookDot();dailyDot();save()}
+function after(){fest.button();drawOrders();markWanted();hud();drawBar();bookDot();dailyDot();save()}
 
 $('goTown').onclick=()=>showView('town');
 $('goBoard').onclick=()=>showView('board');
 function showView(v){
   const b=v==='board';if(b&&town&&town.inside())town.exit();$('board').classList.toggle('on',b);
-  ['goBoard','restoreAll','tchip','marks','bookT','dailyT'].forEach(id=>$(id).style.display=b?'none':'');
+  ['goBoard','restoreAll','tchip','marks','bookT','dailyT','festT'].forEach(id=>$(id).style.display=b?'none':'');
   closeSheet();closeModal();
   if(b){layout();drawBoard();drawOrders();markWanted();layout();setTimeout(placeGifts,400)}
   else{town&&town.refresh()}
@@ -425,7 +452,7 @@ $('shX').onclick=closeSheet;
 async function townBuffer(){
   const bar=$('lbar');
   try{
-    const r=await fetch('assets/town.glb?v=138ea14769');if(!r.ok)throw 0;
+    const r=await fetch('assets/town.glb?v=09e81d1336');if(!r.ok)throw 0;
     const total=+r.headers.get('content-length')||0;
     if(!r.body||!total){bar.style.width='70%';return await r.arrayBuffer()}
     const rd=r.body.getReader(),parts=[];let got=0;
@@ -437,7 +464,7 @@ async function townBuffer(){
   }
 }
 // the ?v= must be the same one sw.js saved, or offline play breaks and updates show old models (build.mjs fills in GV)
-const GV={"town":"138ea14769","extra":"de9ee586e4","interior":"065227171a","house":"42966da485","nature":"82b0b8f622"};const vq=f=>GV[f]?'?v='+GV[f]:'';
+const GV={"town":"09e81d1336","extra":"de9ee586e4","interior":"065227171a","house":"42966da485","nature":"82b0b8f622"};const vq=f=>GV[f]?'?v='+GV[f]:'';
 async function glbBuffer(f,v){
   try{const r=await fetch('assets/'+f+'.glb'+vq(f));if(!r.ok)throw 0;return await r.arrayBuffer()}
   catch(e){await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='assets/'+f+'.js'+vq(f);sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});return b64ToBuf(window[v])}
@@ -465,7 +492,7 @@ async function startTown(){
   const ng=await new GLTFLoader().parseAsync(await more.ng,'');
   const nlib={};ng.scene.children.forEach(c=>{nlib[c.name]=c});
   const nget=n=>{const o=nlib[n].clone(true);o.position.set(0,0,0);return o};
-  const kstyle=makeStyler(THREE);
+  const kstyle=makeStyler(THREE),ostyle=makeStyler(THREE);   // indoors, outdoors (the outdoor ones can be snowed on)
   const kget=n=>{const s=klib[n];if(!s){console.warn('kit missing',n);return null}const o=s.clone(true);o.position.set(0,0,0);return o};
 
   const wrap=$('town');
@@ -477,11 +504,21 @@ async function startTown(){
   const scene=new THREE.Scene();
   scene.fog=new THREE.Fog(0xcdeeff,60,150);
   const cam=new THREE.PerspectiveCamera(32,1,0.5,200);
-  scene.add(new THREE.HemisphereLight(0xffeccf,0x6b8fa0,1.45));
+  const hemi=new THREE.HemisphereLight(0xffeccf,0x6b8fa0,1.45);scene.add(hemi);
   const sun=new THREE.DirectionalLight(0xffe6c2,2.7);sun.position.set(10,18,8);sun.castShadow=true;
   sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14,near:1,far:60});sun.shadow.bias=-0.0006;sun.shadow.normalBias=0.03;
   scene.add(sun);scene.add(sun.target);
 
+  const rScene=new THREE.Scene();rScene.background=new THREE.Color(0xaee0f5);rScene.fog=new THREE.Fog(0xbfe6f4,90,230);
+  const rCam=new THREE.PerspectiveCamera(38,1,.5,200);
+  const rHemi=new THREE.HemisphereLight(0xfff1dc,0x6a4a34,1.35);rScene.add(rHemi);
+  const rSun=new THREE.DirectionalLight(0xfff0dc,1.6);rSun.position.set(8,26,14);rSun.castShadow=true;rSun.shadow.mapSize.set(1024,1024);
+  Object.assign(rSun.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:1,far:70});rSun.shadow.bias=-0.0008;rScene.add(rSun);
+  const world=new THREE.Group();scene.add(world);
+  const sky=makeSky(THREE,{scene,sun,hemi,world,skyEl:$('sky'),boardEl:$('board'),rScene,rHemi,rSun});
+  // snow on everything outdoors except people, animals and the sea
+  const tileMats=new Set();lib.hex_grass.traverse(m=>{if(m.isMesh)tileMats.add(m.material)});
+  function snowTown(o){if(o.userData.nosnow)return;if(o.isMesh&&!o.isSkinnedMesh)[].concat(o.material).forEach(x=>sky.snowy(x,tileMats.has(x)));for(const c of o.children)snowTown(c)}
   const SQ=Math.sqrt(3);
   const hx=(q,r)=>new THREE.Vector3(2*q+r,0,r*SQ);
   const dist=(q,r)=>Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r));
@@ -494,7 +531,6 @@ async function startTown(){
   const ROADS=[['road_M',[3]],['road_A',[0,3]],['road_B',[3,5]],['road_C',[3,4]],['road_D',[1,3,5]],['road_E',[0,3,5]],['road_F',[0,1,3]],['road_G',[2,3,4]],
     ['road_H',[0,1,3,5]],['road_I',[1,2,4,5]],['road_J',[0,1,2,3]],['road_K',[1,2,3,4,5]],['road_L',[0,1,2,3,4,5]]];
   const fitTile=(set,mask)=>{for(const [n,base] of set)for(let k=0;k<6;k++){const want=base.map(i=>((i-k)%6+6)%6);if(mask.every((w,i)=>w===want.includes(i)))return [n,k]}return null};
-  const world=new THREE.Group();scene.add(world);
   const still=new THREE.Group();   // things that never move: merged into a few meshes once the island is laid out
   // repaint the texture's water strip one bright colour, so tiles and sea match
   let waterMat=null;lib.hex_water.traverse(m=>{if(m.isMesh&&!waterMat)waterMat=m});
@@ -510,7 +546,7 @@ async function startTown(){
   {const cv=document.createElement('canvas');cv.width=cv.height=256;const cx=cv.getContext('2d');const gr=cx.createRadialGradient(128,128,40,128,128,128);
    gr.addColorStop(0,'rgba(150,240,235,.75)');gr.addColorStop(.66,'rgba(120,225,235,.45)');gr.addColorStop(1,'rgba(120,225,235,0)');cx.fillStyle=gr;cx.fillRect(0,0,256,256);
    const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;
-   const sh=new THREE.Mesh(new THREE.PlaneGeometry(53,49),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,fog:false}));sh.rotation.x=-Math.PI/2;sh.position.set(0,-.185,.4);sh.renderOrder=1;world.add(sh)}
+   const sh=new THREE.Mesh(new THREE.PlaneGeometry(53,49),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,fog:false}));sh.rotation.x=-Math.PI/2;sh.position.set(0,-.185,.4);sh.renderOrder=1;world.add(sh);sky.flat(sh.material)}
   sea.rotation.x=-Math.PI/2;sea.position.y=-0.2;sea.receiveShadow=true;world.add(sea);
 
   const rnd=(s=>()=>(s=(s*16807)%2147483647)/2147483647)(11);
@@ -572,7 +608,7 @@ async function startTown(){
   {const cv=document.createElement('canvas');cv.width=cv.height=128;const cx=cv.getContext('2d');const gr=cx.createRadialGradient(64,64,4,64,64,64);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(1,'rgba(255,255,255,0)');cx.fillStyle=gr;cx.fillRect(0,0,128,128);
    const pt=new THREE.CanvasTexture(cv);const pg=new THREE.PlaneGeometry(1,1);pg.rotateX(-Math.PI/2);
    for(const [col,op,n] of [[0x2f7a2a,.16,56],[0xd8f27a,.18,50]]){const pm=new THREE.MeshBasicMaterial({color:col,map:pt,transparent:true,opacity:op,depthWrite:false});
-     for(let k=0;k<n;k++){const a=rnd()*6.283,rr=Math.sqrt(rnd())*15;const x=Math.cos(a)*rr*1.05,z=Math.sin(a)*rr+.5;const m=new THREE.Mesh(pg,pm);m.position.set(x,.008,z);const sc=1.6+rnd()*2.4;m.scale.set(sc,1,sc*(.6+rnd()*.5));m.rotation.y=rnd()*3;m.renderOrder=1;world.add(m)}}}
+     for(let k=0;k<n;k++){const a=rnd()*6.283,rr=Math.sqrt(rnd())*15;const x=Math.cos(a)*rr*1.05,z=Math.sin(a)*rr+.5;const m=new THREE.Mesh(pg,pm);m.position.set(x,.008,z);const sc=1.6+rnd()*2.4;m.scale.set(sc,1,sc*(.6+rnd()*.5));m.rotation.y=rnd()*3;m.renderOrder=1;world.add(m);sky.season(m,false)}}}
   // ---- grass tufts and little flowers on the open grass ----
   {const busy=new Set([...road,...blocked]);const spots=[];
    for(let q=-RAD;q<=RAD;q++)for(let r=-RAD;r<=RAD;r++){const d=dist(q,r);if(d>RAD-1||busy.has(key(q,r)))continue;const c=hx(q,r);
@@ -585,14 +621,14 @@ async function startTown(){
    const tufts=new THREE.InstancedMesh(tuft,tm,spots.length);const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),Sv=new THREE.Vector3(),P=new THREE.Vector3(),C=new THREE.Color();
    spots.forEach(([x,z],i)=>{Q.setFromAxisAngle(new THREE.Vector3(0,1,0),rnd()*6.28);const sc=.7+rnd()*.7;Sv.set(sc,sc*(.8+rnd()*.5),sc);P.set(x,0,z);M.compose(P,Q,Sv);tufts.setMatrixAt(i,M);
      C.setHSL(.27+rnd()*.05,.5+rnd()*.15,.36+rnd()*.12);tufts.setColorAt(i,C)});
-   tufts.castShadow=false;tufts.receiveShadow=true;world.add(tufts);
+   tufts.castShadow=false;tufts.receiveShadow=true;world.add(tufts);sky.season(tufts,false);
    // flowers: a stem dot and a coloured head
    const fl=[];for(let i=0;i<spots.length;i++)if(rnd()<.38)fl.push(spots[i]);
    const head=new THREE.IcosahedronGeometry(.055,0);head.translate(0,.2,0);
    const fm=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.7});const flowers=new THREE.InstancedMesh(head,fm,fl.length);
    const COLS=[0xffffff,0xfff07a,0xff9ec4,0xb9a6ff,0xffb36b];
    fl.forEach(([x,z],i)=>{P.set(x+(rnd()-.5)*.18,0,z+(rnd()-.5)*.18);Q.identity();const sc=.8+rnd()*.6;Sv.set(sc,sc,sc);M.compose(P,Q,Sv);flowers.setMatrixAt(i,M);C.set(COLS[Math.floor(rnd()*COLS.length)]);flowers.setColorAt(i,C)});
-   world.add(flowers);
+   world.add(flowers);sky.season(flowers,false);
   }
   // ---- the sea: soft wave lines drifting over the water, and sparkles that twinkle ----
   const waves=[];
@@ -602,7 +638,7 @@ async function startTown(){
    const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;
    for(const [rep,op,y] of [[16,.16,-.176],[9,.1,-.172]]){const tt=t.clone();tt.repeat.set(rep,rep);tt.needsUpdate=true;
      const m=new THREE.Mesh(new THREE.PlaneGeometry(220,220),new THREE.MeshBasicMaterial({map:tt,transparent:true,opacity:op,depthWrite:false}));
-     m.rotation.x=-Math.PI/2;m.position.y=y;m.renderOrder=2;world.add(m);waves.push(tt)}}
+     m.rotation.x=-Math.PI/2;m.position.y=y;m.renderOrder=2;world.add(m);sky.flat(m.material);waves.push(tt)}}
   const sparkG=new THREE.PlaneGeometry(.22,.06);sparkG.rotateX(-Math.PI/2);
   const sparks=new THREE.InstancedMesh(sparkG,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthWrite:false}),140);sparks.renderOrder=3;
   const sparkD=[...Array(140)].map(()=>{const a=Math.random()*6.283,r=19.5+Math.random()*17;return {x:Math.cos(a)*r,z:Math.sin(a)*r*.95+1,ph:Math.random()*6.283,sp:1.2+Math.random()*1.6}});
@@ -616,18 +652,21 @@ async function startTown(){
   MOUNT.forEach(([n,q,r])=>{const p=hx(q,r);deco(n,p.x,p.z,n.startsWith('mount')?1.5:1.25)});
   {const cs=[0xcfc6b8,0xb9afa1,0xdad1c3].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.95})),cg=new THREE.CylinderGeometry(.14,.16,.05,7),c0=hx(0,0);
    for(let ring=0;ring<8;ring++){const n=ring?Math.round(ring*6.1):1;for(let k=0;k<n;k++){const a=k/n*6.283+ring*.4,m=new THREE.Mesh(cg,cs[(rnd()*3)|0]);m.position.set(c0.x+Math.cos(a)*ring*.2,.02,c0.z+Math.sin(a)*ring*.2);m.rotation.y=rnd()*6;m.receiveShadow=true;still.add(m)}}}
-  // plaza: a festive tree with presents, the well and a snowman nearby
-  {const c=hx(0,0);deco('h_christmas_tree_decorated',c.x,c.z,.5,0);
-   [['h_present_A_red',.5,.25],['h_present_B_blue',-.45,.35],['h_present_C_yellow',.1,.55]].forEach(([n,x,z])=>deco(n,c.x+x,c.z+z,.28));}
+  // plaza: presents under the festive tree (the tree itself is in festDeco, it can grow)
+  {const c=hx(0,0);[['h_present_A_red',.5,.25],['h_present_B_blue',-.45,.35],['h_present_C_yellow',.1,.55]].forEach(([n,x,z])=>deco(n,c.x+x,c.z+z,.28));}
   const freeNear=(q,r)=>DIRS.map(([dq,dr])=>[q+dq,r+dr]).filter(([a,b])=>inner(a,b)&&!road.has(key(a,b))&&!blocked.has(key(a,b)));
-  const taken=new Set();
+  const taken=new Set();let snowSpot=null,gingerSpot=null;
   {const w=freeNear(0,0)[0]||[1,1];const p=hx(...w);deco('b_well',p.x,p.z,1.3,.4);taken.add(key(...w));
    [['barrel',.55,.4],['bucket_water',-.5,.3]].forEach(([n,x,z])=>deco(n,p.x+x,p.z+z,1.3));
-   const s=freeNear(0,0).find(([a,b])=>!taken.has(key(a,b)));if(s){const ps=hx(...s);deco('h_snowman_A',ps.x,ps.z,.22,.3);deco('h_candycane_large',ps.x+.55,ps.z+.3,.12);taken.add(key(...s))}}
+   // the snowman and, later, the gingerbread house: the nearest open hexes in front of the square
+   const near=[];for(let q=-4;q<=4;q++)for(let r=-4;r<=4;r++){const k=key(q,r),v=hx(q,r);if(dist(q,r)<2||road.has(k)||blocked.has(k)||taken.has(k)||v.z<0)continue;near.push([v.length()+(v.z<1?.8:0),q,r])}near.sort((a,b)=>a[0]-b[0]);
+   const spot=min=>{const n=near.find(([,q,r])=>!taken.has(key(q,r))&&(!min||hx(q,r).distanceTo(min)>2.5));if(!n)return null;taken.add(key(n[1],n[2]));return hx(n[1],n[2])};
+   gingerSpot=spot();snowSpot=spot(gingerSpot);
+   if(snowSpot){deco('h_snowman_A',snowSpot.x,snowSpot.z,.22,.3);deco('h_candycane_large',snowSpot.x+.55,snowSpot.z+.3,.12)}}
   // lamp posts along the roads
-  let li=0;for(const k of road){if(k==='0,0')continue;const [q,r]=k.split(',').map(Number);if(li++%3)continue;
+  const lampAt=[];let li=0;for(const k of road){if(k==='0,0')continue;const [q,r]=k.split(',').map(Number);if(li++%3)continue;
     const side=DIRS.findIndex(([dq,dr])=>!road.has(key(q+dq,r+dr)));if(side<0)continue;const c=hx(q,r),o=hx(DIRS[side][0],DIRS[side][1]).multiplyScalar(.34);
-    deco('h_lantern_mini',c.x+o.x,c.z+o.z,1.15,0)}
+    deco('h_lantern_mini',c.x+o.x,c.z+o.z,1.15,0);lampAt.push([c.x+o.x,c.z+o.z])}
   // nature on free ground: a forest to the west, scattered trees and rocks elsewhere, rocks and palms on the shore
   const sow={};const grow=(n,x,z,sc)=>{(sow[n]||=[]).push([x,z,sc,rnd()*6.283])};
   const BIG=['n_CommonTree_5','n_CommonTree_3','n_CommonTree_5','n_Pine_2','n_Pine_4','n_Pine_5'],LOW=['n_Bush_Common_Flowers','n_Bush_Common','n_Fern_1','n_Plant_1','n_Flower_3_Group','n_Flower_4_Group','n_Plant_7'];
@@ -640,11 +679,11 @@ async function startTown(){
     for(let t=0;t<2;t++)grow(LOW[rnd()*LOW.length|0],p.x+j()*1.7,p.z+j()*1.5,.3+rnd()*.16);
     if(x>.82)grow('n_Rock_Medium_'+(1+(rnd()*3|0)),p.x+j(),p.z+j(),.22+rnd()*.14);
   }
-  for(const n in sow){const src=nlib[n];src.updateMatrixWorld(true);const inv=src.matrixWorld.clone().invert();src.traverse(m=>{if(!m.isMesh)return;const L=inv.clone().multiply(m.matrixWorld);const im=new THREE.InstancedMesh(m.geometry,kstyle(m.material),sow[n].length);const A=new THREE.Matrix4(),q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0);
-    sow[n].forEach(([x,z,sc,ry],i)=>{A.compose(new THREE.Vector3(x,0,z),q.setFromAxisAngle(up,ry),new THREE.Vector3(sc,sc,sc)).multiply(L);im.setMatrixAt(i,A)});im.castShadow=!/Flower|Fern|Plant/.test(n);im.receiveShadow=true;world.add(im)})}
+  for(const n in sow){const src=nlib[n];src.updateMatrixWorld(true);const inv=src.matrixWorld.clone().invert();src.traverse(m=>{if(!m.isMesh)return;const L=inv.clone().multiply(m.matrixWorld);const im=new THREE.InstancedMesh(m.geometry,ostyle(m.material),sow[n].length);const A=new THREE.Matrix4(),q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0);
+    sow[n].forEach(([x,z,sc,ry],i)=>{A.compose(new THREE.Vector3(x,0,z),q.setFromAxisAngle(up,ry),new THREE.Vector3(sc,sc,sc)).multiply(L);im.setMatrixAt(i,A)});im.castShadow=!/Flower|Fern|Plant/.test(n);im.receiveShadow=true;world.add(im);if(/n_Flower/.test(n))sky.season(im,false)})}
   // water plants around the shore
   for(let k=0;k<40;k++){const a=rnd()*6.28,rr=18.4+rnd()*2.6;deco(rnd()<.5?'waterlily_A':'waterlily_B',Math.cos(a)*rr,Math.sin(a)*rr*.92+.4,1.4)}
-  world.add(mergeStatic(THREE,still,'island'));still.clear();
+  world.add(mergeStatic(THREE,still,'island','out'));still.clear();
   // harbour pier going south
   const pier=new THREE.Group();world.add(pier);
   const base=hx(-4,9);pier.position.set(base.x,0,base.z+.4);
@@ -694,17 +733,17 @@ async function startTown(){
   function pet(kind){const src=lib['chr_a_'+kind];if(!src)return null;const o=cloneSkinned(src),cs=COATS[kind]||[[1,1,1]],n=(coatN[kind]=(coatN[kind]??-1)+1)%cs.length;
     o.traverse(m=>{if(!m.isMesh)return;const k=kind+n;if(!coatM.has(k)){const c=m.material.clone();c.color.setRGB(...cs[n]);coatM.set(k,c)}m.material=coatM.get(k);m.castShadow=m.receiveShadow=true;m.userData.pet=1});
     const mx=new THREE.AnimationMixer(o),A=nm=>{const c=clips.filter(a=>a.name===nm).find(a=>o.getObjectByName(a.tracks[0].name.split('.')[0]));return c?mx.clipAction(c):null};return {o,mx,idle:A('Idle'),walk:A('Walk')}}
-  const lawnM=new THREE.MeshBasicMaterial({color:0xc8f08a,transparent:true,opacity:.2,depthWrite:false}),lawnG=new THREE.PlaneGeometry(27.6,24.6);lawnG.rotateX(-Math.PI/2);
+  const lawnM=new THREE.MeshBasicMaterial({color:0xc8f08a,transparent:true,opacity:.2,depthWrite:false});sky.season({set visible(v){lawnM.opacity=v?.2:0}},false);const lawnG=new THREE.PlaneGeometry(27.6,24.6);lawnG.rotateX(-Math.PI/2);
   function plotModel(p,lv){
     const g=new THREE.Group(),spec=HOUSES[p.id];
-    const h=lv?buildHouse(THREE,spec,kget,lv,kstyle):buildRuin(THREE,spec,kget,kstyle),y=buildYard(THREE,p.id,kget,lv,kstyle,nget,pet);
+    const h=lv?buildHouse(THREE,spec,kget,lv,ostyle):buildRuin(THREE,spec,kget,ostyle),y=buildYard(THREE,p.id,kget,lv,ostyle,nget,pet);
     const roof=new THREE.Group(),rest=new THREE.Group(),spin=[];
     [...h.children].forEach(o=>{const t=o.userData.part;if(t==='fan'){spin.push(o);return}(t==='roof'?roof:rest).add(o)});[...y.still.children].forEach(o=>rest.add(o));
-    const bd=mergeStatic(THREE,rest),rf=mergeStatic(THREE,roof);rf.userData.part='roof';g.add(bd,rf);
-    spin.forEach(o=>{const m=mergeStatic(THREE,o);m.position.copy(o.position);m.rotation.copy(o.rotation);m.name=o.name;m.userData.part='fan';const n=new THREE.Group();[...m.children].forEach(c=>n.add(c));n.position.copy(o.position);n.rotation.copy(o.rotation);n.name=o.name;n.userData.part='fan';g.add(n)});
-    const lawn=new THREE.Mesh(lawnG,lawnM);lawn.position.set(0,.05,-.5);lawn.renderOrder=1;g.add(lawn);
+    const bd=mergeStatic(THREE,rest,'','out'),rf=mergeStatic(THREE,roof,'','out');rf.userData.part='roof';g.add(bd,rf);
+    spin.forEach(o=>{const m=mergeStatic(THREE,o,'','out');m.position.copy(o.position);m.rotation.copy(o.rotation);m.name=o.name;m.userData.part='fan';const n=new THREE.Group();[...m.children].forEach(c=>n.add(c));n.position.copy(o.position);n.rotation.copy(o.rotation);n.name=o.name;n.userData.part='fan';g.add(n)});
+    const lawn=new THREE.Mesh(lawnG,lawnM);lawn.position.set(0,.05,-.5);lawn.renderOrder=1;g.add(lawn);lawn.userData.lawn=1;
     g.userData.critters=y.critters;y.critters.forEach(c=>g.add(c.o));
-    if(p.id==='roost'&&lv){const n=buildHouse(THREE,{blocks:[],make:[['nest',1,-2,(lv>1?9:6)+1.1,0,2.5]]},kget,1,kstyle);const ec=[0xe8622c,0x2f9bd6,0xf2b632];const gN=n;for(let k=0;k<lv;k++){const e=new THREE.Mesh(new THREE.SphereGeometry(.75,16,12),new THREE.MeshStandardMaterial({color:ec[k],roughness:.4}));e.scale.y=1.3;e.position.set(-2+Math.cos(k*2.1)*1,(lv>1?9:6)+1.7,Math.sin(k*2.1)*1);e.castShadow=true;gN.add(e)}g.add(mergeStatic(THREE,gN))}
+    if(p.id==='roost'&&lv){const n=buildHouse(THREE,{blocks:[],make:[['nest',1,-2,(lv>1?9:6)+1.1,0,2.5]]},kget,1,ostyle);const ec=[0xe8622c,0x2f9bd6,0xf2b632];const gN=n;for(let k=0;k<lv;k++){const e=new THREE.Mesh(new THREE.SphereGeometry(.75,16,12),new THREE.MeshStandardMaterial({color:ec[k],roughness:.4}));e.scale.y=1.3;e.position.set(-2+Math.cos(k*2.1)*1,(lv>1?9:6)+1.7,Math.sin(k*2.1)*1);e.castShadow=true;gN.add(e)}g.add(mergeStatic(THREE,gN,'','out'))}
     // tap targets: the house, and the land around it
     const H=lv?houseHeight(spec,lv):3,x0=Math.min(...spec.blocks.map(b=>b.x0)),x1=Math.max(...spec.blocks.map(b=>b.x0+b.w));
     const hit=[new THREE.Mesh(new THREE.BoxGeometry(x1-x0,H*.85,8),hitM),new THREE.Mesh(new THREE.BoxGeometry(28,1,25),hitM)];hit[0].position.set((x0+x1)/2,H*.42,0);hit[1].position.set(0,.4,-.5);hit.forEach(o=>{o.userData.hit=1;g.add(o)});
@@ -721,11 +760,39 @@ async function startTown(){
     world.add(g);plotObj[p.id]=g;
     if(old){world.remove(old);old.traverse(m=>{if(m.isMesh&&!m.userData.hit&&!m.userData.pet&&m.geometry!==lawnG)m.geometry.dispose()})}
     critters.length=0;Object.values(plotObj).forEach(o=>critters.push(...(o.userData.critters||[])));
+    snowTown(g);if(sky.ready){if(S.deco?.lights)festDeco();else lampLight()}
     if(anim){g.scale.setScalar(.01);g.userData.grow=0}
     pickables.length=0;Object.values(plotObj).forEach(o=>o.children.forEach(m=>{if(m.userData.hit)pickables.push(m)}));
   }
+  // light on the ground by every lamp and in front of every restored house
+  function lampLight(){
+    const lb=new THREE.Box3().setFromObject(get('h_lantern_mini')),ly=(lb.min.y+(lb.max.y-lb.min.y)*.82)*1.15,heads=lampAt.map(([x,z])=>[x,ly+.1,z+.24]),pools=lampAt.map(([x,z])=>[x,z,2.6]);
+    for(const p of PLOTS){const lv=peek?3:S.plots[p.id];if(!lv)continue;const c=hx(p.q,p.r),sp=HOUSES[p.id];for(const b of sp.blocks)if((b.storeys[0].min||1)<=lv)pools.push([c.x+(b.x0+b.w/2)*TS,c.z+(b.z0+b.d+1.6)*TS,b.w*TS*2])}
+    if(S.deco?.ginger&&gingerSpot)pools.push([gingerSpot.x,gingerSpot.z+.6,3.4]);
+    sky.lamps(heads,pools)}
   for(const p of PLOTS){setPlot(p,false);await new Promise(r=>setTimeout(r))}
+  lampLight();
 
+  // ---- decorations won at the Winter festival: they stay in town ----
+  let decoG=null,train=null;
+  function festDeco(){
+    if(decoG)world.remove(decoG);decoG=new THREE.Group();world.add(decoG);train=null;const D=S.deco||{},c=hx(0,0);
+    const add=(n,x,z,s,ry=0,p=decoG)=>{const o=get(n);o.position.set(x,0,z);o.scale.setScalar(s);o.rotation.y=ry;p.add(o);return o};
+    const ts=D.grand?.72:.5;add('h_christmas_tree_decorated',c.x,c.z,ts);sky.fairyLights(c.x,c.z,4.23*ts,1.46*ts);
+    if(D.grand)[['h_present_D_green',.95,.6],['h_present_E_red',-.85,.75],['h_present_B_red',.35,1.12],['h_present_C_yellow',-.4,1.1],['h_present_B_blue',1.12,.05]].forEach(([n,x,z],k)=>add(n,c.x+x,c.z+z,.34,k));
+    if(D.snowmen&&snowSpot){const g=new THREE.Group();decoG.add(g);add('h_snowman_B',snowSpot.x-.62,snowSpot.z+.1,.26,.5,g);add('h_snowman_A',snowSpot.x-.22,snowSpot.z+.62,.13,.3,g);add('h_snowball_pile',snowSpot.x+.5,snowSpot.z-.4,.32,.2,g);g.visible=sky.winter;g.userData.winter=1}
+    if(D.ginger&&gingerSpot){add('h_gingerbread_house_decorated',gingerSpot.x,gingerSpot.z,.62,Math.atan2(c.x-gingerSpot.x,c.z-gingerSpot.z)*.5);for(const s of [-1,1])add('h_candycane_large',gingerSpot.x+s*.75,gingerSpot.z+.5,.13)}
+    if(D.train){const r=1.5,m1=new THREE.MeshStandardMaterial({color:0x6d7580,roughness:.5}),m2=new THREE.MeshStandardMaterial({color:0x7a4f2c,roughness:.9});
+      for(const q of [-.075,.075]){const t=new THREE.Mesh(new THREE.TorusGeometry(r+q,.014,5,72),m1);t.rotation.x=Math.PI/2;t.position.set(c.x,.075,c.z);decoG.add(t)}
+      const sl=new THREE.InstancedMesh(new THREE.BoxGeometry(.24,.025,.055),m2,38),o=new THREE.Object3D();for(let k=0;k<38;k++){const a=k/38*6.2832;o.position.set(c.x+Math.cos(a)*r,.055,c.z+Math.sin(a)*r);o.rotation.y=-a;o.updateMatrix();sl.setMatrixAt(k,o.matrix)}sl.receiveShadow=true;decoG.add(sl);
+      train={r,c,a:2.4,cars:['h_train_locomotive','h_train_tender_presents_A','h_train_wagon','h_train_tender_presents_A'].map(n=>add(n,0,0,.62))};stepTrain(0)}
+    if(D.lights){const p=[];for(const pl of PLOTS){const lv=peek?3:S.plots[pl.id];if(!lv)continue;const g=plotObj[pl.id];g.updateMatrixWorld(true);const v=new THREE.Vector3();
+        for(const b of HOUSES[pl.id].blocks){const n=b.storeys.filter(q=>(q.min||1)<=lv).length;if(!n)continue;const y=n*3-.1,d=b.storeys[n-1].d||b.d,x0=b.x0-.25,x1=b.x0+b.w+.25,z0=b.z0-.2,z1=b.z0+d+.3;
+          const run=(ax,az,bx,bz)=>{const L=Math.hypot(bx-ax,bz-az),m=Math.round(L/.62);for(let k=0;k<=m;k++){const t=k/m,sag=Math.abs(Math.sin(t*L/2*Math.PI))*.28;v.set(ax+(bx-ax)*t,y-sag,az+(bz-az)*t).applyMatrix4(g.matrixWorld);p.push(v.x,v.y,v.z)}};run(x0,z1,x1,z1);run(x0,z0,x0,z1);run(x1,z0,x1,z1)}}
+      sky.roofLights(p)}else sky.roofLights([]);
+    if(sky.ready)lampLight();snowTown(decoG);decoG.traverse(m=>{if(m.isMesh)m.castShadow=true})}
+  function stepTrain(dt){if(!train)return;train.a-=dt*.32;train.cars.forEach((o,k)=>{const a=train.a+k*.35;o.position.set(train.c.x+Math.cos(a)*train.r,.09,train.c.z+Math.sin(a)*train.r);o.rotation.y=-a+Math.PI})}
+  festDeco();
   // dust puffs for building
   const puffs=[];const puffMat=new THREE.MeshStandardMaterial({color:0xf3e2c4,roughness:1,transparent:true});
   function dust(at){for(let k=0;k<14;k++){const m=new THREE.Mesh(new THREE.IcosahedronGeometry(.18+rnd()*.15,0),puffMat.clone());const a=rnd()*6.28;m.position.copy(at).add(new THREE.Vector3(Math.cos(a)*1.4,.1,Math.sin(a)*1.1));m.userData.v=new THREE.Vector3(Math.cos(a)*1.4,1.2+rnd(),Math.sin(a)*1.4);m.userData.t=0;world.add(m);puffs.push(m)}}
@@ -739,7 +806,7 @@ async function startTown(){
     const x=rig.tx+Math.sin(rig.az)*Math.cos(rig.el)*rig.dist, z=rig.tz+Math.cos(rig.az)*Math.cos(rig.el)*rig.dist, y=Math.sin(rig.el)*rig.dist;
     cam.position.set(x,y,z);cam.lookAt(rig.tx,0,rig.tz);
   }
-  function resize(){const w=wrap.clientWidth,h=wrap.clientHeight;RD.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+  function resize(){const w=wrap.clientWidth,h=wrap.clientHeight;RD.setSize(w,h,false);sky.pixels(h*RD.getPixelRatio());cam.aspect=w/h;cam.updateProjectionMatrix()}
   resize();
   // after a rotation, re-frame the island for the new shape (portrait needs to be further away)
   let wasPortrait=wrap.clientWidth<wrap.clientHeight,lastW=0,lastH=0;
@@ -846,7 +913,7 @@ async function startTown(){
     cx.putImageData(d,0,0);const t=new THREE.CanvasTexture(cv);t.flipY=mat.map.flipY;t.colorSpace=mat.map.colorSpace;const n=mat.clone();n.map=t;tintCache[key]=n;return n;
   }
   const fliers=[];
-  function cloneSkinned(src){const o=src.clone(true);const bones={};o.traverse(b=>{if(b.isBone)bones[b.name]=b});
+  function cloneSkinned(src){const o=src.clone(true);o.userData.nosnow=1;const bones={};o.traverse(b=>{if(b.isBone)bones[b.name]=b});
     o.traverse(m=>{if(m.isSkinnedMesh){const sk=m.skeleton;m.bind(new THREE.Skeleton(sk.bones.map(b=>bones[b.name]),sk.boneInverses),m.bindMatrix)}});return o}
   function dragons(){
     fliers.forEach(f=>world.remove(f.o));fliers.length=0;
@@ -965,11 +1032,6 @@ async function startTown(){
     for(const o of Object.values(plotObj))for(const c of o.children)if(c.userData.part==='fan')c.rotation.z+=dt*(c.name==='wheel'?.5:.8);
   }
   // ---------- interiors: decorate rooms inside buildings ----------
-  const rScene=new THREE.Scene();rScene.background=new THREE.Color(0xaee0f5);rScene.fog=new THREE.Fog(0xbfe6f4,90,230);
-  const rCam=new THREE.PerspectiveCamera(38,1,.5,200);
-  rScene.add(new THREE.HemisphereLight(0xfff1dc,0x6a4a34,1.35));
-  const rSun=new THREE.DirectionalLight(0xfff0dc,1.6);rSun.position.set(8,26,14);rSun.castShadow=true;rSun.shadow.mapSize.set(1024,1024);
-  Object.assign(rSun.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:1,far:70});rSun.shadow.bias=-0.0008;rScene.add(rSun);
   let ilib=null;const KIT_ROOM=1.5;   // Quaternius props next to KayKit furniture
   async function loadInterior(){
     if(ilib)return;
@@ -1023,12 +1085,12 @@ async function startTown(){
   function windowMesh([x,y,z]){
     const g=new THREE.Group();g.position.set(x+.02,y,z);g.rotation.y=Math.PI/2;
     const wood=new THREE.MeshStandardMaterial({color:0x7a4f2c,roughness:.8});
-    const glass=new THREE.MeshStandardMaterial({color:0xbfe6ff,emissive:0x8fd0ff,emissiveIntensity:.55,roughness:.2});
+    const nk=sky.night,glass=new THREE.MeshStandardMaterial({color:nk>.5?0x3a4f96:0xbfe6ff,emissive:nk>.5?0x3850a8:nk>.1?0xffb890:0x8fd0ff,emissiveIntensity:.55,roughness:.2});
     const gl=new THREE.Mesh(new THREE.PlaneGeometry(1.8,1.8),glass);gl.position.z=.01;g.add(gl);
     const bar=(w,h,px,py)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,.14),wood);b.position.set(px,py,.07);b.castShadow=true;g.add(b)};
     bar(2.1,.16,0,.98);bar(2.1,.16,0,-.98);bar(.16,2.1,-.98,0);bar(.16,2.1,.98,0);bar(1.8,.08,0,0);bar(.08,1.8,0,0);
     const sill=new THREE.Mesh(new THREE.BoxGeometry(2.3,.12,.4),wood);sill.position.set(0,-1.1,.18);g.add(sill);
-    const sunl=new THREE.PointLight(0xcfe9ff,5,6,1.5);sunl.position.set(0,0,1.2);g.add(sunl);
+    const sunl=new THREE.PointLight(nk>.5?0x7f9cff:nk>.1?0xffc09a:0xcfe9ff,nk>.5?2.5:5,6,1.5);sunl.position.set(0,0,1.2);g.add(sunl);
     return g;
   }
   // pieces built in code for rooms that have no ready model
@@ -1283,7 +1345,7 @@ async function startTown(){
   // the land around the house: the same yard as in town, then streets, woods and the sea
   function yard(b,spec){
     const g=new THREE.Group(),still=new THREE.Group();g.add(still);
-    const lv=Math.max(1,S.plots[b]||1),y=HOUSES[b]?buildYard(THREE,b,kget,lv,kstyle,nget,pet):null;
+    const lv=Math.max(1,S.plots[b]||1),y=HOUSES[b]?buildYard(THREE,b,kget,lv,ostyle,nget,pet):null;
     if(y){y.still.scale.setScalar(KS);still.add(y.still);const cg=new THREE.Group();cg.scale.setScalar(KS);y.critters.forEach(c=>cg.add(c.o));g.add(cg);g.userData.critters=y.critters}
     const flat=(geo,c,h,rough=1)=>{const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:c,roughness:rough}));m.rotation.x=-Math.PI/2;m.position.y=h;m.receiveShadow=true;g.add(m);return m};
     flat(new THREE.CircleGeometry(95,56),0x74c34e,-.06);flat(new THREE.PlaneGeometry(27.6*KS,24.6*KS),0x86d05c,-.045).position.z=-.5*KS;
@@ -1296,9 +1358,9 @@ async function startTown(){
     for(let k=0;k<10;k++)add(['n_CommonTree_1','n_CommonTree_3'][k%2],X+8+rr()*30,-24+rr()*22,2+rr()*.7);
     for(let k=0;k<70;k++){const a=rr()*6.283,d=X+3+rr()*26;add(['n_Bush_Common_Flowers','n_Fern_1','n_Flower_3_Group','n_Grass_Wispy_Short','n_Plant_7'][k%5],Math.cos(a)*d*1.1,Math.sin(a)*d-4,1.5+rr())}
     for(let k=0;k<90;k++)add('n_Grass_Common_Short',(rr()*2-1)*X*.95,(-12.5+rr()*24)*KS,.7+rr()*.6);
-    for(const n in sow){const src=nlib[n];src.updateMatrixWorld(true);const inv=src.matrixWorld.clone().invert();src.traverse(m=>{if(!m.isMesh)return;const L=inv.clone().multiply(m.matrixWorld),im=new THREE.InstancedMesh(m.geometry,kstyle(m.material),sow[n].length),A=new THREE.Matrix4(),q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0);
+    for(const n in sow){const src=nlib[n];src.updateMatrixWorld(true);const inv=src.matrixWorld.clone().invert();src.traverse(m=>{if(!m.isMesh)return;const L=inv.clone().multiply(m.matrixWorld),im=new THREE.InstancedMesh(m.geometry,ostyle(m.material),sow[n].length),A=new THREE.Matrix4(),q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0);
       sow[n].forEach(([x,z,s,ry],i)=>{const inHouse=n==='n_Grass_Common_Short'&&spec.blocks.some(k=>x>k.x0*KS-1&&x<(k.x0+k.w)*KS+1&&z>k.z0*KS-1&&z<(k.z0+k.d+2)*KS+1);const e=inHouse?0:s;A.compose(new THREE.Vector3(x,0,z),q.setFromAxisAngle(up,ry),new THREE.Vector3(e,e,e)).multiply(L);im.setMatrixAt(i,A)});im.receiveShadow=true;g.add(im)})}
-    const m=mergeStatic(THREE,still);g.remove(still);g.add(m);return g;
+    const m=mergeStatic(THREE,still,'','out');g.remove(still);g.add(m);snowTown(g);return g;
   }
   let yardCache=null;
   function buildHouseView(){
@@ -1475,10 +1537,10 @@ async function startTown(){
     applyCam();
     {const h=Math.max(9,Math.min(30,rig.dist*.42)),c=sun.shadow.camera;if(Math.abs(c.right-h)>h*.08){c.left=c.bottom=-h;c.right=c.top=h;c.far=90;c.updateProjectionMatrix()}
      // step the light in whole shadow pixels so shadows don't shimmer while you pan
-     const st=c.right*2/2048*8,sx=Math.round(rig.tx/st)*st,sz=Math.round(rig.tz/st)*st;sun.position.set(sx+24,30,sz+14);sun.target.position.set(sx,0,sz)}
+     const st=c.right*2/2048*8,sx=Math.round(rig.tx/st)*st,sz=Math.round(rig.tz/st)*st;sun.position.set(sx+sky.pos[0],sky.pos[1],sz+sky.pos[2]);sun.target.position.set(sx,0,sz)}
     critters.forEach(c=>stepCritter(c,dt));
     boats.forEach((b,i)=>{if(b!==sailer){b.position.y=-.12+Math.sin(t*1.3+i*2)*.04;b.rotation.z=Math.sin(t*1.1+i)*.05}});
-    stepLife(dt,t);stepSea(dt,t);
+    stepTrain(dt);stepLife(dt,t);stepSea(dt,t);sky.step(dt,t,cam,rig.tx,rig.tz);
     for(const o of Object.values(plotObj))o.traverse(m=>{if(m.userData.lift!=null){m.userData.lift+=dt;const up=Math.min(1,m.userData.lift*1.8)*9;m.position.y+=up-(m.userData.lifted||0);m.userData.lifted=up}});
     clouds.forEach((c,i)=>{c.position.x+=Math.sin(t*.2+i)*.002});
     fliers.forEach(f=>{const a=t*f.sp+f.ph;f.o.position.set(f.c.x+Math.cos(a)*f.r,f.h+Math.sin(t*1.3+f.ph)*.25,f.c.z+Math.sin(a)*f.r);f.o.rotation.y=-a;f.mx.update(dt)});
@@ -1488,18 +1550,19 @@ async function startTown(){
     for(let i=puffs.length-1;i>=0;i--){const m=puffs[i];m.userData.t+=dt;m.position.addScaledVector(m.userData.v,dt);m.userData.v.multiplyScalar(.93);m.scale.setScalar(1+m.userData.t*2);m.material.opacity=Math.max(0,1-m.userData.t*1.6);if(m.userData.t>.7){world.remove(m);puffs.splice(i,1)}}
     RD.render(scene,cam);placeMarks();
   }
+  snowTown(world);sky.ready=1;S.set||={};sky.options(S.set);
   frame();
-  town={animalScreen:()=>critters.map(c=>{const v=c.o.getWorldPosition(new THREE.Vector3());v.y+=.16;v.project(cam);const r=wrap.getBoundingClientRect();return {kind:c.kind,x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}}).filter(a=>a.x>90&&a.x<r0().x-90&&a.y>(innerHeight<500?90:230)&&a.y<r0().y-110),animals:()=>critters.map(c=>({kind:c.kind,x:c.o.position.x,z:c.o.position.z,idle:!!c.idle})),room:k=>focusRoom(k),rebuild(){PLOTS.forEach(p=>setPlot(p,false));buildMarks()},inside:()=>inside,enter:enterBuilding,exit:exitRoom,pick:s=>openPick(s),buy:s=>buy(s),resize:townResize,open:id=>openPlot(PLOTS.find(p=>p.id===id)),refresh(){buildMarks();resize()},dragons,life:()=>({walkers:walkers.map(w=>[w.name,+w.o.position.x.toFixed(1),+w.o.position.z.toFixed(1)]),gulls:gulls.length,boat:[+sailer.position.x.toFixed(1),+sailer.position.z.toFixed(1)],head:(()=>{const d=new THREE.Vector3(1,0,0).applyQuaternion(sailer.quaternion);return [+d.x.toFixed(2),+d.z.toFixed(2)]})(),puffs:puffsS.length,fan:plotObj.windmill.children.some(c=>c.userData.part==='fan')}),reopen(){if(openP&&sheet.classList.contains('on'))openPlot(openP)}};
+  town={sky,festDeco,lookPlaza(){goal.tx=0;goal.tz=.4;goal.dist=fitDist()*.42},animalScreen:()=>critters.map(c=>{const v=c.o.getWorldPosition(new THREE.Vector3());v.y+=.16;v.project(cam);const r=wrap.getBoundingClientRect();return {kind:c.kind,x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}}).filter(a=>a.x>90&&a.x<r0().x-90&&a.y>(innerHeight<500?90:230)&&a.y<r0().y-110),animals:()=>critters.map(c=>({kind:c.kind,x:c.o.position.x,z:c.o.position.z,idle:!!c.idle})),room:k=>focusRoom(k),rebuild(){PLOTS.forEach(p=>setPlot(p,false));buildMarks()},inside:()=>inside,enter:enterBuilding,exit:exitRoom,pick:s=>openPick(s),buy:s=>buy(s),resize:townResize,open:id=>openPlot(PLOTS.find(p=>p.id===id)),refresh(){buildMarks();resize()},dragons,life:()=>({walkers:walkers.map(w=>[w.name,+w.o.position.x.toFixed(1),+w.o.position.z.toFixed(1)]),gulls:gulls.length,boat:[+sailer.position.x.toFixed(1),+sailer.position.z.toFixed(1)],head:(()=>{const d=new THREE.Vector3(1,0,0).applyQuaternion(sailer.quaternion);return [+d.x.toFixed(2),+d.z.toFixed(2)]})(),puffs:puffsS.length,fan:plotObj.windmill.children.some(c=>c.userData.part==='fan')}),reopen(){if(openP&&sheet.classList.contains('on'))openPlot(openP)}};
   window.__town=Object.assign(T0,{RD,scene,cam,rig,goal,boats,tick,rScene,rCam,step(sec,fps=12){T0.paused=true;const r=RD.render;RD.render=()=>{};for(let k=0;k<sec*fps;k++)tick(1/fps);RD.render=r;RD.shadowMap.needsUpdate=true;tick(.001);return {calls:RD.info.render.calls,tris:RD.info.render.triangles}}});
   $('lbar').style.width='100%';setTimeout(()=>$('loading').remove(),150);
   // first look at the calendar: returning players see today's gift as soon as the town is up
-  checkDay();dailyDot();if(R.giftReady(S)&&(S.lvl>1||S.daily.giftN>0)&&!window.__testPause)setTimeout(()=>{if(!inside&&!$('modal').classList.contains('on')&&!$('board').classList.contains('on'))openDaily()},900);
+  checkDay();dailyDot();if(S.fest&&!S.fest.hi&&S.lvl>1&&!window.__testPause)setTimeout(()=>{if(!inside&&!$('modal').classList.contains('on')&&!$('board').classList.contains('on'))festHello()},900);else if(R.giftReady(S)&&(S.lvl>1||S.daily.giftN>0)&&!window.__testPause)setTimeout(()=>{if(!inside&&!$('modal').classList.contains('on')&&!$('board').classList.contains('on'))openDaily()},900);
 }
 
 /* boot */
 S=load();
 hud();drawOrders();
-window.__S=()=>S;window.__hc={town:()=>town,openDaily,checkDay,hit,tapCell,openBook,sendToRoost,placeGifts,showView,after,drawBoard};
+window.__S=()=>S;window.__hc={fest,FE,festDate:d=>{festFix=d;checkFest()},town:()=>town,openDaily,checkDay,hit,tapCell,openBook,sendToRoost,placeGifts,showView,after,drawBoard};
 startTown().catch(e=>{$('lmsg').textContent='Could not load: '+e.message;console.error(e)});
 if(location.hash==='#board')showView('board');
 }

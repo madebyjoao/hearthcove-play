@@ -57,10 +57,10 @@ export function makeStyler(THREE) {
 
 // Join every mesh of a still object into a few meshes, one per material (phones draw it many times faster).
 const flatC = new Map();
-const flatOf = (THREE, m) => { if (m.map || m.transparent || (m.emissiveIntensity > 0 && m.emissive && m.emissive.getHex()) || !m.isMeshStandardMaterial) return null; const k = m.side; if (!flatC.has(k)) flatC.set(k, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: k })); return flatC.get(k) };
-export function mergeStatic(THREE, root, name = '') {
+const flatOf = (THREE, m, set = '') => { if (m.map || m.transparent || (m.emissiveIntensity > 0 && m.emissive && m.emissive.getHex()) || !m.isMeshStandardMaterial) return null; const k = m.side + set; if (!flatC.has(k)) flatC.set(k, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: m.side })); return flatC.get(k) };
+export function mergeStatic(THREE, root, name = '', set = '') { // set: a separate family of plain-colour materials (the snowy outdoors)
   root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert(), by = new Map(), M = new THREE.Matrix4(), N = new THREE.Matrix3(), v = new THREE.Vector3();
-  root.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.visible) return; const m0 = [].concat(o.material)[0], m = flatOf(THREE, m0) || m0; if (!by.has(m)) by.set(m, []); by.get(m).push(o) });
+  root.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.visible) return; const m0 = [].concat(o.material)[0], m = flatOf(THREE, m0, set) || m0; if (!by.has(m)) by.set(m, []); by.get(m).push(o) });
   const g = new THREE.Group(); g.name = name;
   for (const [m, list] of by) {
     let nv = 0, ni = 0; for (const o of list) { const p = o.geometry.attributes.position; nv += p.count; ni += o.geometry.index ? o.geometry.index.count : p.count }
