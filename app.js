@@ -1,13 +1,15 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import * as R from './rules.js?v=8ff40c83a3';
-import {LOOK,STYLE_NAMES} from './rooms.js?v=8ff40c83a3';
+import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
+import * as R from './rules.js?v=1cb883ea5f';
+import {LOOK,STYLE_NAMES} from './rooms.js?v=1cb883ea5f';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;
-const VERSION='0.5.5';
+const VERSION='0.6.0';
 const SAVE='hearthcove-preview-v1'; // keep this key: saves must survive updates
 $('ver').textContent='v'+VERSION;
+if(navigator.standalone)document.documentElement.classList.add('sa');
 const {CH,GEN,PLOTS,COLS,ROWS}=R;
 
 // energy items drawn as svg
@@ -404,8 +406,8 @@ async function startTown(){
   const scene=new THREE.Scene();
   scene.fog=new THREE.Fog(0xcdeeff,38,80);
   const cam=new THREE.PerspectiveCamera(32,1,0.5,200);
-  scene.add(new THREE.HemisphereLight(0xfff1dc,0x6a8fa8,1.5));
-  const sun=new THREE.DirectionalLight(0xfff6e8,2.5);sun.position.set(10,18,8);sun.castShadow=true;
+  scene.add(new THREE.HemisphereLight(0xffeccf,0x6b8fa0,1.45));
+  const sun=new THREE.DirectionalLight(0xffe6c2,2.7);sun.position.set(10,18,8);sun.castShadow=true;
   sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14,near:1,far:60});sun.shadow.bias=-0.0006;sun.shadow.normalBias=0.03;
   scene.add(sun);scene.add(sun.target);
 
@@ -472,6 +474,71 @@ async function startTown(){
     if(road.has(key(q,r))){const ls=links.get(key(q,r))||new Set();const mask=DIRS.map((_,i)=>ls.has(i));
       const f=fitTile(ROADS,mask)||['road_L',0];tile(f[0],q,r,f[1]*Math.PI/3);continue}
     tile('hex_grass',q,r);
+  }
+  // ---- polish: hide the hex seams between grass tiles with thin strips of the same grass ----
+  {let gm=null;lib.hex_grass.traverse(m=>{if(m.isMesh&&!gm)gm=m});
+   const gp=gm.geometry.attributes.position,gu=gm.geometry.attributes.uv;let top=-1e9;for(let i=0;i<gp.count;i++)top=Math.max(top,gp.getY(i));
+   const s=gm.getWorldScale(new THREE.Vector3()).y,o=gm.getWorldPosition(new THREE.Vector3()).y;let topY=top*s+o-lib.hex_grass.position.y;
+   let u=0,v=0,n=0;for(let i=0;i<gp.count;i++)if(gp.getY(i)>top-1e-4){u+=gu.getX(i);v+=gu.getY(i);n++}u/=n;v/=n;
+   const pos=[],idx=[];const ok=k=>{const [q,r]=k.split(',').map(Number);return dist(q,r)<=RAD-1};
+   const done=new Set();
+   for(let q=-RAD;q<=RAD;q++)for(let r=-RAD;r<=RAD;r++){if(dist(q,r)>RAD)continue;const k=key(q,r);
+     DIRS.forEach(([dq,dr],i)=>{const q2=q+dq,r2=r+dr;if(dist(q2,r2)>RAD)return;const k2=key(q2,r2);const pk=k<k2?k+'|'+k2:k2+'|'+k;if(done.has(pk))return;done.add(pk);
+       if(!ok(k)&&!ok(k2))return;                       // two coast tiles: their outer ends are beach
+       const a=hx(q,r),b=hx(q2,r2),m=a.clone().add(b).multiplyScalar(.5),d=b.clone().sub(a).normalize(),t=new THREE.Vector3(-d.z,0,d.x);
+       const W=.17;// a road crossing this edge keeps its middle free
+       const parts=links.get(k)?.has(i)?[[-.6,-.36],[.36,.6]]:[[-.6,.6]];
+       for(const [l0,l1] of parts){const b0=pos.length/3;
+         for(const [sl,sw] of [[l0,-W],[l1,-W],[l1,W],[l0,W]])pos.push(m.x+t.x*sl+d.x*sw,topY+.004,m.z+t.z*sl+d.z*sw);
+         idx.push(b0,b0+1,b0+2,b0,b0+2,b0+3)}})}
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+   g.setAttribute('uv',new THREE.Float32BufferAttribute(new Array(pos.length/3*2).fill(0).map((_,i)=>i%2?v:u),2));
+   g.setAttribute('normal',new THREE.Float32BufferAttribute(new Array(pos.length).fill(0).map((_,i)=>i%3===1?1:0),3));g.setIndex(idx);
+   const seam=new THREE.Mesh(g,gm.material);seam.receiveShadow=true;world.add(seam);
+  }
+  // ---- soft lighter and darker patches so the grass isn't one flat colour ----
+  {const cv=document.createElement('canvas');cv.width=cv.height=128;const cx=cv.getContext('2d');const gr=cx.createRadialGradient(64,64,4,64,64,64);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(1,'rgba(255,255,255,0)');cx.fillStyle=gr;cx.fillRect(0,0,128,128);
+   const pt=new THREE.CanvasTexture(cv);const pg=new THREE.PlaneGeometry(1,1);pg.rotateX(-Math.PI/2);
+   for(const [col,op,n] of [[0x2f7a2a,.16,26],[0xd8f27a,.18,22]]){const pm=new THREE.MeshBasicMaterial({color:col,map:pt,transparent:true,opacity:op,depthWrite:false});
+     for(let k=0;k<n;k++){const a=rnd()*6.283,rr=Math.sqrt(rnd())*9.5;const x=Math.cos(a)*rr*1.05,z=Math.sin(a)*rr+.5;const m=new THREE.Mesh(pg,pm);m.position.set(x,.008,z);const sc=1.6+rnd()*2.4;m.scale.set(sc,1,sc*(.6+rnd()*.5));m.rotation.y=rnd()*3;m.renderOrder=1;world.add(m)}}}
+  // ---- grass tufts and little flowers on the open grass ----
+  {const busy=new Set([...road,...blocked]);const spots=[];
+   for(let q=-RAD;q<=RAD;q++)for(let r=-RAD;r<=RAD;r++){const d=dist(q,r);if(d>RAD-1||busy.has(key(q,r)))continue;const c=hx(q,r);
+     const n=3+Math.floor(rnd()*4);for(let k=0;k<n;k++){const a=rnd()*6.283,rr=.25+rnd()*.6;spots.push([c.x+Math.cos(a)*rr,c.z+Math.sin(a)*rr])}}
+   // also along the road edges and near plots, but sparser
+   for(const k of road){const [q,r]=k.split(',').map(Number);if(dist(q,r)>RAD-1)continue;const c=hx(q,r);if(rnd()<.6){const a=rnd()*6.283;spots.push([c.x+Math.cos(a)*.85,c.z+Math.sin(a)*.85])}}
+   const blade=new THREE.ConeGeometry(.035,.22,3);blade.translate(0,.11,0);
+   const tuft=BufferGeometryUtils.mergeGeometries([0,1,2,3].map(k=>{const b=blade.clone();b.rotateZ((k-1.5)*.32);b.rotateY(k*1.7);b.translate((k-1.5)*.03,0,(k%2-.5)*.04);return b}));
+   const tm=new THREE.MeshStandardMaterial({color:0x5fae3c,roughness:.9});
+   const tufts=new THREE.InstancedMesh(tuft,tm,spots.length);const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),Sv=new THREE.Vector3(),P=new THREE.Vector3(),C=new THREE.Color();
+   spots.forEach(([x,z],i)=>{Q.setFromAxisAngle(new THREE.Vector3(0,1,0),rnd()*6.28);const sc=.7+rnd()*.7;Sv.set(sc,sc*(.8+rnd()*.5),sc);P.set(x,0,z);M.compose(P,Q,Sv);tufts.setMatrixAt(i,M);
+     C.setHSL(.27+rnd()*.05,.5+rnd()*.15,.36+rnd()*.12);tufts.setColorAt(i,C)});
+   tufts.castShadow=false;tufts.receiveShadow=true;world.add(tufts);
+   // flowers: a stem dot and a coloured head
+   const fl=[];for(let i=0;i<spots.length;i++)if(rnd()<.38)fl.push(spots[i]);
+   const head=new THREE.IcosahedronGeometry(.055,0);head.translate(0,.2,0);
+   const fm=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.7});const flowers=new THREE.InstancedMesh(head,fm,fl.length);
+   const COLS=[0xffffff,0xfff07a,0xff9ec4,0xb9a6ff,0xffb36b];
+   fl.forEach(([x,z],i)=>{P.set(x+(rnd()-.5)*.18,0,z+(rnd()-.5)*.18);Q.identity();const sc=.8+rnd()*.6;Sv.set(sc,sc,sc);M.compose(P,Q,Sv);flowers.setMatrixAt(i,M);C.set(COLS[Math.floor(rnd()*COLS.length)]);flowers.setColorAt(i,C)});
+   world.add(flowers);
+  }
+  // ---- the sea: soft wave lines drifting over the water, and sparkles that twinkle ----
+  const waves=[];
+  {const cv=document.createElement('canvas');cv.width=cv.height=512;const cx=cv.getContext('2d');cx.strokeStyle='rgba(255,255,255,.9)';cx.lineCap='round';
+   const r2=(s=>()=>(s=(s*16807)%2147483647)/2147483647)(5);
+   for(let k=0;k<46;k++){const x=r2()*512,y=r2()*512,w=18+r2()*34;cx.lineWidth=2.5+r2()*2.5;for(const ox of [-512,0,512])for(const oy of [-512,0,512]){cx.beginPath();cx.moveTo(x+ox-w,y+oy);cx.quadraticCurveTo(x+ox,y+oy-7,x+ox+w,y+oy);cx.stroke()}}
+   const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;
+   for(const [rep,op,y] of [[16,.16,-.176],[9,.1,-.172]]){const tt=t.clone();tt.repeat.set(rep,rep);tt.needsUpdate=true;
+     const m=new THREE.Mesh(new THREE.PlaneGeometry(220,220),new THREE.MeshBasicMaterial({map:tt,transparent:true,opacity:op,depthWrite:false}));
+     m.rotation.x=-Math.PI/2;m.position.y=y;m.renderOrder=2;world.add(m);waves.push(tt)}}
+  const sparkG=new THREE.PlaneGeometry(.22,.06);sparkG.rotateX(-Math.PI/2);
+  const sparks=new THREE.InstancedMesh(sparkG,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthWrite:false}),140);sparks.renderOrder=3;
+  const sparkD=[...Array(140)].map(()=>{const a=Math.random()*6.283,r=13.5+Math.random()*14;return {x:Math.cos(a)*r,z:Math.sin(a)*r*.95+1,ph:Math.random()*6.283,sp:1.2+Math.random()*1.6}});
+  world.add(sparks);
+  function stepSea(dt,t){
+    waves[0].offset.set(t*.004,t*.006);waves[1].offset.set(-t*.003,t*.0045);
+    const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),S3=new THREE.Vector3(),P=new THREE.Vector3();
+    sparkD.forEach((s,i)=>{const k=Math.max(0,Math.sin(t*s.sp+s.ph));const sc=Math.pow(k,6);P.set(s.x,-.165,s.z);S3.set(sc,1,sc);M.compose(P,Q,S3);sparks.setMatrixAt(i,M)});sparks.instanceMatrix.needsUpdate=true;
   }
   // mountains and hills at the back
   MOUNT.forEach(([n,q,r])=>{const p=hx(q,r);deco(n,p.x,p.z,1)});
@@ -646,12 +713,12 @@ async function startTown(){
       if(lv>=3||peek)return;
       const e=document.createElement('div');
       const can=!locked&&S.coins>=p.cost[lv];
-      e.className='mk '+(locked?'lock':can?'task':'cost');
+      e.className='mk '+(locked?'lock':can?'task':'need');
       e.innerHTML=`<div class="b"><svg viewBox="0 0 40 40"><use href="#i-${locked?'lock':can?'hammer':'coin'}"/></svg></div>${locked?`<div class="n">Level ${p.need}</div>`:''}`;
       e.onclick=()=>openPlot(p);marks.appendChild(e);mk[p.id]=e;e.userData=p});
     const l=document.createElement('div');l.className='mk lock';l.innerHTML=`<div class="b"><svg viewBox="0 0 40 40"><use href="#i-lock"/></svg></div><div class="n">Misty Isle · Level 10</div>`;marks.appendChild(l);mk._isle=l;
     const done=PLOTS.filter(p=>S.plots[p.id]>0).length;
-    $('tchip').innerHTML=`<div class="chip">Town restored <b>${done}/${PLOTS.length}</b></div>`;
+    $('tchip').innerHTML=`<div class="chip">Town restored <b>${done}/${PLOTS.length}</b><i class="pb"><i style="width:${Math.round(done/PLOTS.length*100)}%"></i></i></div>`;
   }
   const v3=new THREE.Vector3();
   function placeMarks(){
@@ -785,7 +852,7 @@ async function startTown(){
       const op=new THREE.Group();op.position.x=s*.3;op.rotation.z=-s*.55;piv.add(op);
       const ow=new THREE.Mesh(new THREE.BoxGeometry(.26,.02,.12),gullM);ow.position.x=s*.13;op.add(ow);
       const tip=new THREE.Mesh(new THREE.BoxGeometry(.1,.021,.09),tipM);tip.position.x=s*.3;op.add(tip);g.add(piv);wings.push([piv,s])}
-    g.scale.setScalar(.6);world.add(g);return {g,wings};
+    g.scale.setScalar(.45);world.add(g);return {g,wings};
   }
   const gulls=[...Array(9)].map((_,i)=>({...gull(),c:[[-2,3],[6,-4],[-8,8]][i%3],r:4+i%3*2.2+Math.random(),h:3.6+Math.random()*1.8,sp:(.25+Math.random()*.15)*(i%2?1:-1),ph:Math.random()*6.3,fl:Math.random()*6}));
   function stepGulls(t){for(const b of gulls){const a=t*b.sp+b.ph;const x=b.c[0]+Math.cos(a)*b.r,z=b.c[1]+Math.sin(a)*b.r*.8;
@@ -1157,9 +1224,9 @@ async function startTown(){
     }
     for(const k of ['tx','tz','dist'])rig[k]+=(goal[k]-rig[k])*Math.min(1,dt*6);
     applyCam();
-    sun.position.set(rig.tx+10,18,rig.tz+8);sun.target.position.set(rig.tx,0,rig.tz);
+    sun.position.set(rig.tx+12,15,rig.tz+7);sun.target.position.set(rig.tx,0,rig.tz);
     boats.forEach((b,i)=>{if(b!==sailer){b.position.y=-.12+Math.sin(t*1.3+i*2)*.04;b.rotation.z=Math.sin(t*1.1+i)*.05}});
-    stepLife(dt,t);
+    stepLife(dt,t);stepSea(dt,t);
     clouds.forEach((c,i)=>{c.position.x+=Math.sin(t*.2+i)*.002});
     fliers.forEach(f=>{const a=t*f.sp+f.ph;f.o.position.set(f.c.x+Math.cos(a)*f.r,f.h+Math.sin(t*1.3+f.ph)*.25,f.c.z+Math.sin(a)*f.r);f.o.rotation.y=-a;f.mx.update(dt)});
     const back=g=>{const c=1.9;return 1+(c+1)*Math.pow(g-1,3)+c*Math.pow(g-1,2)};
