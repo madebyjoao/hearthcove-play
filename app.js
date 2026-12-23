@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import * as R from './rules.js?v=53ed431831';
-import {LOOK,STYLE_NAMES} from './rooms.js?v=53ed431831';
-import {buildHouse,buildRuin,buildYard,mergeStatic,makeStyler,stepCritter,chimneyTops,houseHeight,HOUSES,piece} from './houses.js?v=53ed431831';
-import {grandPieces} from './grand.js?v=53ed431831';
+import * as R from './rules.js?v=d58974c661';
+import {LOOK,STYLE_NAMES} from './rooms.js?v=d58974c661';
+import {buildHouse,buildRuin,buildYard,mergeStatic,makeStyler,stepCritter,chimneyTops,houseHeight,HOUSES,piece} from './houses.js?v=d58974c661';
+import {grandPieces} from './grand.js?v=d58974c661';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;

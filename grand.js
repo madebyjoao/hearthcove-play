@@ -108,7 +108,7 @@ export function grandPieces(THREE, T) {
       const g = grp(); flatTex(g, tx, p.w, p.d, p.at[0], 0.1, p.at[1]); mbox(g, p.w, 0.03, p.d, mat(p.a), p.at[0], 0.08, p.at[1]); return g;
     },
     starrug(p) {
-      const tx = canvas(512, 512, (c, w) => { c.fillStyle = '#24346e'; c.fillRect(0, 0, w, w); c.strokeStyle = '#f2cf63'; c.fillStyle = '#f2cf63'; c.lineWidth = 8; for (const r of [244, 205]) { c.beginPath(); c.arc(256, 256, r, 0, 7); c.stroke() } for (let k = 0; k < 12; k++) { const a = k / 12 * 2 * PI; star2(c, 256 + Math.cos(a) * 225, 256 + Math.sin(a) * 225, 11) } c.lineWidth = 5; for (let j = 0; j < 2; j++) { c.beginPath(); for (let k = 0; k <= 3; k++) { const a = k / 3 * 2 * PI + j * PI - PI / 2; c.lineTo(256 + Math.cos(a) * 200, 256 + Math.sin(a) * 200) } c.stroke() } star2(c, 256, 256, 72) });
+      const tx = canvas(512, 512, (c, w) => { c.fillStyle = '#24346e'; c.fillRect(0, 0, w, w); c.strokeStyle = '#f2cf63'; c.fillStyle = '#f2cf63'; c.lineWidth = 8; for (const r of [244, 205]) { c.beginPath(); c.arc(256, 256, r, 0, 7); c.stroke() } for (let k = 0; k < 12; k++) { const a = k / 12 * 2 * PI; star2(c, 256 + Math.cos(a) * 225, 256 + Math.sin(a) * 225, 11) } c.lineWidth = 5; for (let j = 0; j < 2; j++) { c.beginPath(); for (let k = 0; k <= 4; k++) { const a = k / 4 * 2 * PI + j * PI / 4; c.lineTo(256 + Math.cos(a) * 200, 256 + Math.sin(a) * 200) } c.stroke() } star2(c, 256, 256, 72) });
       const g = grp(); flatTex(g, tx, p.r, 0, p.at[0], 0.1, p.at[1], 1); return g;
     },
     starmap(p) {
