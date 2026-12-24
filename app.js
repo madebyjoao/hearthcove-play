@@ -1,18 +1,18 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import * as R from './rules.js?v=31d559cf91';
-import {LOOK,STYLE_NAMES} from './rooms.js?v=31d559cf91';
-import {buildHouse,buildRuin,buildYard,mergeStatic,makeStyler,stepCritter,chimneyTops,houseHeight,HOUSES,piece} from './houses.js?v=31d559cf91';
-import {grandPieces} from './grand.js?v=31d559cf91';
-import {makeSky} from './sky.js?v=31d559cf91';
-import * as FE from './fest.js?v=31d559cf91';
-import {festUI} from './festui.js?v=31d559cf91';
-import {makeSound} from './sound.js?v=31d559cf91';
+import * as R from './rules.js?v=a76c16a885';
+import {LOOK,STYLE_NAMES} from './rooms.js?v=a76c16a885';
+import {buildHouse,buildRuin,buildYard,mergeStatic,makeStyler,stepCritter,chimneyTops,houseHeight,HOUSES,piece} from './houses.js?v=a76c16a885';
+import {grandPieces} from './grand.js?v=a76c16a885';
+import {makeSky} from './sky.js?v=a76c16a885';
+import * as FE from './fest.js?v=a76c16a885';
+import {festUI} from './festui.js?v=a76c16a885';
+import {makeSound} from './sound.js?v=a76c16a885';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;
-const VERSION='0.12.0';
+const VERSION='0.13.0';
 const SAVE='hearthcove-preview-v1'; // keep this key: saves must survive updates
 $('ver').textContent='v'+VERSION;
 if(navigator.standalone)document.documentElement.classList.add('sa');
@@ -377,6 +377,8 @@ function refreshBoard(){if($('board').classList.contains('on')){drawOrders();if(
 $('dailyT').onclick=openDaily;
 setInterval(()=>{if(S&&town)checkDay()},5000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S&&town)checkDay()});
+// the page itself never scrolls (a tapped button near the edge could push it up)
+addEventListener('scroll',e=>{const t=e.target;if(t===document){if(scrollX||scrollY)scrollTo(0,0)}else if(t===document.body||t.parentElement===document.body&&t.querySelector&&t.querySelector('#hud,#board')){t.scrollTop=0;t.scrollLeft=0}},true);
 
 /* orders */
 function drawOrders(){
@@ -841,18 +843,31 @@ async function startTown(){
 
   // markers
   const marks=$('marks');const mk={};
+  // the cheapest thing you can do for this house right now
+  function nextCost(id){const p=PLOTS.find(x=>x.id===id),c=[];if(S.plots[id]<3)c.push(p.cost[S.plots[id]]);for(const r of R.buildingRooms(id))if(R.roomOpen(S,r))for(const x of r.spots)if(S.rooms?.[r.id]?.[x]==null)c.push(R.spotCost(r,x));return c.length?Math.min(...c):null}
+  function goHouse(id){const p=PLOTS.find(x=>x.id===id);openPlot(p);goal.dist=Math.min(goal.dist,fitDist()*.6)}
+  // the open house just changed: say so and lead the way to the next one
+  function houseParty(was){
+    const now=R.openHouse(S);if(!was||now===was)return;const a=PLOTS.find(p=>p.id===was),b=now&&PLOTS.find(p=>p.id===now),n=R.housesDone(S);
+    setTimeout(()=>{snd.play('level');for(let k=0;k<7;k++)setTimeout(()=>burst(innerWidth*(.15+Math.random()*.7),innerHeight*(.15+Math.random()*.5),60+Math.random()*60),k*160);
+      modal(`<div class="fw"><h2 class="tt">${a.n} is finished!</h2><img class="fpic" src="${I.chest_coins}" alt=""><p>${b?`${n} of ${PLOTS.length} houses done. Next up:<br><b>${b.n}</b><br>${b.d}`:'<b>Every house in Hearthcove is finished.</b><br>What a town you made!'}</p><button class="btn tt" id="hNext">${b?'Show me':'Look at my town'}</button></div>`);
+      $('hNext').onclick=async()=>{closeModal();if(inside)await exitRoom();if(b)goHouse(b.id);else{goal.tx=0;goal.tz=0;goal.dist=fitDist()}}},2300)}
+  function houseHello(){S.hb=1;save();const c=R.openHouse(S),p=c&&PLOTS.find(x=>x.id===c);
+    modal(`<div class="fw"><h2 class="tt">One house at a time</h2><p>To keep things clear, one house is open now. Bring it to level 3 and decorate every room, and the next one opens.<br><b>Everything you built stays.</b></p>${p?`<p>Your house now: <b>${p.n}</b></p>`:''}<button class="btn tt" id="hNext">${p?'Show me':'Great'}</button></div>`);
+    $('hNext').onclick=()=>{closeModal();if(p)goHouse(p.id)}}
   function buildMarks(){
     marks.innerHTML='';
-    PLOTS.forEach(p=>{const lv=S.plots[p.id];const locked=p.need&&S.lvl<p.need;
-      if(lv>=3||peek)return;
-      const e=document.createElement('div');
-      const can=!locked&&S.coins>=p.cost[lv];
-      e.className='mk '+(locked?'lock':can?'task':'need');
-      e.innerHTML=`<div class="b"><svg viewBox="0 0 40 40"><use href="#i-${locked?'lock':can?'hammer':'coin'}"/></svg></div>${locked?`<div class="n">Level ${p.need}</div>`:''}`;
+    const cur=R.openHouse(S);
+    PLOTS.forEach(p=>{if(peek||R.houseDone(S,p.id))return;const lv=S.plots[p.id],now=p.id===cur;
+      const e=document.createElement('div'),st=R.houseSteps(S,p.id),sp=now?nextCost(p.id):null,can=now&&sp!=null&&S.coins>=sp;
+      e.className='mk '+(now?'now'+(can?' task':''):'lock');
+      e.innerHTML=now?`<div class="b"><svg viewBox="0 0 40 40"><use href="#i-${lv<3&&(can||!lv)?'hammer':st.lv?'door':'coin'}"/></svg></div><div class="n">${p.n} · ${Math.floor(st.k*100)}%</div>`:'<div class="b"><svg viewBox="0 0 40 40"><use href="#i-lock"/></svg></div>';
       e.onclick=()=>openPlot(p);marks.appendChild(e);mk[p.id]=e;e.userData=p});
     const l=document.createElement('div');l.className='mk lock';l.innerHTML=`<div class="b"><svg viewBox="0 0 40 40"><use href="#i-lock"/></svg></div><div class="n">Misty Isle · Level 10</div>`;marks.appendChild(l);mk._isle=l;
-    const done=PLOTS.filter(p=>S.plots[p.id]>0).length;
-    $('tchip').innerHTML=`<div class="chip">Town restored <b>${done}/${PLOTS.length}</b><i class="pb"><i style="width:${Math.round(done/PLOTS.length*100)}%"></i></i></div>`;
+    // where you are: tap it to go to the house that is open now
+    const n=R.housesDone(S),st=cur&&R.houseSteps(S,cur),cp=cur&&PLOTS.find(p=>p.id===cur);
+    $('tchip').innerHTML=cur?`<button class="chip goal"><small>House ${n+1} of ${PLOTS.length}</small><b>${cp.n}</b><i class="pb"><i style="width:${Math.max(3,Math.round(st.k*100))}%"></i></i></button>`:`<div class="chip goal"><small>All ${PLOTS.length} houses</small><b>Town finished!</b><i class="pb"><i style="width:100%"></i></i></div>`;
+    if(cur)$('tchip').firstChild.onclick=()=>{if(!peek)openPlot(cp)};
   }
   const v3=new THREE.Vector3();
   function placeMarks(){
@@ -867,19 +882,22 @@ async function startTown(){
   }
   function openPlot(p){
     if(peek)return;
-    const lv=S.plots[p.id];const locked=p.need&&S.lvl<p.need;
+    const lv=S.plots[p.id],cur=R.openHouse(S),locked=!R.houseOpen(S,p.id)&&!R.houseDone(S,p.id),cp=cur&&PLOTS.find(x=>x.id===cur),st=R.houseSteps(S,p.id);
     $('shT').textContent=p.n;$('shL').textContent=`Level ${lv}/3`;
     let h=`<p>${p.d}</p><div class="steps">${[1,2,3].map(k=>`<i class="${k<=lv?'on':''}"></i>`).join('')}</div>`;
     if(p.id==='roost'&&lv>0)h+=roostHtml();
     const rooms=R.buildingRooms(p.id);if(rooms.length&&lv>0){const dn=rooms.filter(r=>R.roomDone(S,r)).length;h+=`<button class="btn blue tt" id="shIn"><svg viewBox="0 0 40 40" class="bi"><use href="#i-door"/></svg>Go inside · ${dn}/${rooms.length} rooms</button>`}
-    if(lv>=3)h+=p.id==='roost'?'':`<p>Fully restored. The town loves it!</p>`;
-    else if(locked)h+=`<p>Reach <b>level ${p.need}</b> to start this one.</p><button class="btn blue tt" id="shGo">Play the board</button>`;
+    if(!locked&&!R.houseDone(S,p.id))h+=`<div class="todo"><span class="${lv>=3?'ok':''}">Level ${lv} of 3</span><span class="${st.have>=st.spots?'ok':''}">Decorations ${st.have} of ${st.spots}</span></div>`;
+    if(locked)h+=`<p class="lk"><svg viewBox="0 0 40 40"><use href="#i-lock"/></svg><span>${lv?'You can look inside and change styles. ':''}Opens later: finish <b>${cp.n}</b> first.</span></p><button class="btn tt" id="shCur">Go to ${cp.n}</button>`;
+    else if(R.houseDone(S,p.id))h+=p.id==='roost'?'':`<p>Finished! The town loves it.</p>`;
+    else if(lv>=3)h+=`<p>Decorate the last rooms to finish this house.</p>`;
     else{const c=p.cost[lv];const ok=S.coins>=c;
       const gifts=R.plotGifts(p,lv+1).map(g=>`<span class="gift"><img src="${icon(g)}" alt="">${g.g?GEN[g.g].n+' '+ROMAN[g.l]:CH[g.k].names[g.t]}</span>`).join('');
       h+=`<div class="rewards">Reward: ${gifts}<span class="gift"><svg viewBox="0 0 40 40"><use href="#i-star"/></svg>${R.PLOT_XP*(lv+1)} XP</span></div>`;
       h+=`<div class="cost"><svg viewBox="0 0 40 40"><use href="#i-coin"/></svg>${fmt(c)}</div><button class="btn tt${ok?'':' off'}" id="shDo">${lv===0?'Restore':'Upgrade'}</button>`;
       if(!ok)h+=`<button class="btn blue tt" id="shGo">Earn coins on the board</button>`}
     $('shB').innerHTML=h;sheet.classList.add('on');openP=p;if(p.id==='roost')wireRoost();
+    const sc=$('shCur');if(sc)sc.onclick=()=>goHouse(cur);
     const g=$('shGo');if(g)g.onclick=()=>showView('board');
     const gi=$('shIn');if(gi)gi.onclick=()=>enterBuilding(p.id);
     const d=$('shDo');if(d)d.onclick=()=>{const c=p.cost[lv];if(S.coins<c){d.classList.add('off');return}
@@ -893,9 +911,9 @@ async function startTown(){
     const old=plotObj[p.id];const sc=get('building_scaffolding');sc.position.copy(pp);sc.scale.setScalar(.01);sc.userData.grow=0;sc.userData.base=2.4;world.add(sc);
     dust(pp);
     setTimeout(()=>{dust(pp);},500);for(const k of [0,.28,.56,.84])snd.play2('build',{at:k});
-    const lv=++S.plots[p.id];const gifts=R.plotGifts(p,lv);S.gifts.push(...gifts);if(p.gen)S.unl[p.gen]=1;const ups=R.addXp(S,R.PLOT_XP*lv);save();
+    const was=R.openHouse(S);const lv=++S.plots[p.id];const gifts=R.plotGifts(p,lv);S.gifts.push(...gifts);if(p.gen)S.unl[p.gen]=1;const ups=R.addXp(S,R.PLOT_XP*lv);save();
     setTimeout(()=>{snd.play('level',{v:.8});world.remove(sc);setPlot(p,true);dust(pp);buildMarks();hud();
-      toast(`<img src="${icon(gifts[0])}" alt=""><div class="t tt">${p.n} · ${lv}/3</div><div class="s tt">${gifts[0].g?GEN[gifts[0].g].n+' '+ROMAN[gifts[0].l]+' is on its way to the board':'Gifts are waiting on the board'}</div>`,2200);levelUps(ups)},1100);
+      toast(`<img src="${icon(gifts[0])}" alt=""><div class="t tt">${p.n} · ${lv}/3</div><div class="s tt">${gifts[0].g?GEN[gifts[0].g].n+' '+ROMAN[gifts[0].l]+' is on its way to the board':'Gifts are waiting on the board'}</div>`,2200);levelUps(ups);houseParty(was)},1100);
     if(old)old.userData.shrink=0;
     growing.push(sc);
   }
@@ -1470,10 +1488,10 @@ async function startTown(){
     $('rtabs').querySelectorAll('.rtab').forEach(b=>b.onclick=()=>{const k=+b.dataset.k,r=list[k];
       if(!R.roomOpen(S,r)){const prev=list[k-1];toast(`<div class="t tt">${r.n} is locked</div><div class="s tt">${(S.plots[r.b]||0)<r.need?`Upgrade ${p.n} to level ${r.need}`:`Finish the ${prev.n} first`}</div>`,1800);return}
       focusRoom(k)});
-    const room=roomOf(),done=room.spots.filter(s=>S.rooms?.[room.id]?.[s]!=null).length;
-    $('rinfo').innerHTML=`<b>${p.n}</b>${R.roomDone(S,room)?'All done! Tap anything to change its style for free.':`${done}/${room.spots.length} decorated. Tap a sparkle to choose a style.`}`;
+    const room=roomOf(),done=room.spots.filter(s=>S.rooms?.[room.id]?.[s]!=null).length,can=R.houseOpen(S,room.b),cn=R.openHouse(S);
+    $('rinfo').innerHTML=`<b>${p.n}</b>${!can&&!R.roomDone(S,room)?`Finish ${PLOTS.find(x=>x.id===cn).n} first to decorate more here. You can still change styles.`:R.roomDone(S,room)?'All done! Tap anything to change its style for free.':`${done}/${room.spots.length} decorated. Tap a sparkle to choose a style.`}`;
     const m=$('rmarks');m.innerHTML='';
-    room.spots.forEach(s=>{const own=S.rooms?.[room.id]?.[s]!=null;const e=document.createElement('button');e.className='rmk'+(own?' own':'');e.dataset.s=s;
+    room.spots.forEach(s=>{const own=S.rooms?.[room.id]?.[s]!=null;if(!own&&!can)return;const e=document.createElement('button');e.className='rmk'+(own?' own':'');e.dataset.s=s;
       e.innerHTML=own?'<svg viewBox="0 0 40 40"><use href="#i-brush"/></svg>':`<svg viewBox="0 0 40 40"><use href="#i-spark"/></svg><span>${fmt(R.spotCost(room,s))}</span>`;
       e.onclick=()=>openPick(s);m.appendChild(e)});
   }
@@ -1499,14 +1517,14 @@ async function startTown(){
   function buy(spot){
     const room=roomOf(),style=inside.preview.style,own=S.rooms?.[room.id]?.[spot]!=null;
     if(!own&&S.coins<R.spotCost(room,spot)){toast('<div class="t tt">Not enough coins</div><div class="s tt">Serve orders on the board</div>');return}
-    const res=R.buySpot(S,room,spot,style);if(!res)return;if(!own)hit('deco');snd.play('build');snd.play('merge',{step:own?3:6,at:.12});
+    const was=R.openHouse(S),res=R.buySpot(S,room,spot,style);if(!res)return;if(!own)hit('deco');snd.play('build');snd.play('merge',{step:own?3:6,at:.12});
     inside.preview=null;$('pick').classList.remove('on');inside.anim=own?null:spot;save();hud();
     if(own){buildSpot(room,spot);return}
     const a=LOOK[room.id].anchor[spot],ro=house.rooms[room.id].pos;v3.set(a[0]+ro.x,a[1]+ro.y,a[2]+ro.z).project(rCam);const p={x:(v3.x+1)/2*wrap.clientWidth,y:(1-v3.y)/2*wrap.clientHeight};
     burst(p.x,p.y,70);
     if(avatar){const an=LOOK[room.id].anchor[spot];avatar.to=new THREE.Vector3(Math.max(-3.8,Math.min(3.8,an[0]+1.2)),0,Math.max(-3.8,Math.min(3.8,an[2]+1.2)))}
     if(res.roomDone){snd.play('level',{at:.4});buildHouseView();drawRoomUI();toast(`<svg viewBox="0 0 40 40" width="80" height="80"><use href="#i-star"/></svg><div class="t tt">${room.n} finished!</div><div class="s tt">+${res.energy} energy${res.buildingDone?' · Trophy earned':''}</div>`,2400);
-      const nx=R.buildingRooms(room.b).find(r=>R.roomOpen(S,r)&&!R.roomDone(S,r));if(nx)setTimeout(()=>toast(`<div class="t tt">${nx.n} unlocked!</div>`,1600),2500)}
+      const nx=R.buildingRooms(room.b).find(r=>R.roomOpen(S,r)&&!R.roomDone(S,r));if(nx&&R.houseOpen(S,room.b))setTimeout(()=>toast(`<div class="t tt">${nx.n} unlocked!</div>`,1600),2500);houseParty(was)}
     else{buildSpot(room,spot);drawRoomUI()}
     fly(I.bolt1,p,'pE',()=>{bump('pE')});
   }
@@ -1558,11 +1576,11 @@ async function startTown(){
   }
   snowTown(world);sky.ready=1;S.set||={};sky.options(S.set);snd.options(S.set);
   frame();
-  town={sky,festDeco,lookPlaza(){goal.tx=0;goal.tz=.4;goal.dist=fitDist()*.42},animalScreen:()=>critters.map(c=>{const v=c.o.getWorldPosition(new THREE.Vector3());v.y+=.16;v.project(cam);const r=wrap.getBoundingClientRect();return {kind:c.kind,x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}}).filter(a=>a.x>90&&a.x<r0().x-90&&a.y>(innerHeight<500?90:230)&&a.y<r0().y-110),animals:()=>critters.map(c=>({kind:c.kind,x:c.o.position.x,z:c.o.position.z,idle:!!c.idle})),room:k=>focusRoom(k),rebuild(){PLOTS.forEach(p=>setPlot(p,false));buildMarks()},inside:()=>inside,enter:enterBuilding,exit:exitRoom,pick:s=>openPick(s),buy:s=>buy(s),resize:townResize,open:id=>openPlot(PLOTS.find(p=>p.id===id)),refresh(){buildMarks();resize()},dragons,life:()=>({walkers:walkers.map(w=>[w.name,+w.o.position.x.toFixed(1),+w.o.position.z.toFixed(1)]),gulls:gulls.length,boat:[+sailer.position.x.toFixed(1),+sailer.position.z.toFixed(1)],head:(()=>{const d=new THREE.Vector3(1,0,0).applyQuaternion(sailer.quaternion);return [+d.x.toFixed(2),+d.z.toFixed(2)]})(),puffs:puffsS.length,fan:plotObj.windmill.children.some(c=>c.userData.part==='fan')}),reopen(){if(openP&&sheet.classList.contains('on'))openPlot(openP)}};
+  town={goHouse,houseHello,houseParty,sky,festDeco,lookPlaza(){goal.tx=0;goal.tz=.4;goal.dist=fitDist()*.42},animalScreen:()=>critters.map(c=>{const v=c.o.getWorldPosition(new THREE.Vector3());v.y+=.16;v.project(cam);const r=wrap.getBoundingClientRect();return {kind:c.kind,x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}}).filter(a=>a.x>90&&a.x<r0().x-90&&a.y>(innerHeight<500?90:230)&&a.y<r0().y-110&&document.elementFromPoint(a.x,a.y)?.tagName==='CANVAS'),animals:()=>critters.map(c=>({kind:c.kind,x:c.o.position.x,z:c.o.position.z,idle:!!c.idle})),room:k=>focusRoom(k),rebuild(){PLOTS.forEach(p=>setPlot(p,false));buildMarks()},inside:()=>inside,enter:enterBuilding,exit:exitRoom,pick:s=>openPick(s),buy:s=>buy(s),resize:townResize,open:id=>openPlot(PLOTS.find(p=>p.id===id)),refresh(){buildMarks();resize()},dragons,life:()=>({walkers:walkers.map(w=>[w.name,+w.o.position.x.toFixed(1),+w.o.position.z.toFixed(1)]),gulls:gulls.length,boat:[+sailer.position.x.toFixed(1),+sailer.position.z.toFixed(1)],head:(()=>{const d=new THREE.Vector3(1,0,0).applyQuaternion(sailer.quaternion);return [+d.x.toFixed(2),+d.z.toFixed(2)]})(),puffs:puffsS.length,fan:plotObj.windmill.children.some(c=>c.userData.part==='fan')}),reopen(){if(openP&&sheet.classList.contains('on'))openPlot(openP)}};
   window.__town=Object.assign(T0,{RD,scene,cam,rig,goal,boats,tick,rScene,rCam,step(sec,fps=12){T0.paused=true;const r=RD.render;RD.render=()=>{};for(let k=0;k<sec*fps;k++)tick(1/fps);RD.render=r;RD.shadowMap.needsUpdate=true;tick(.001);return {calls:RD.info.render.calls,tris:RD.info.render.triangles}}});
   $('lbar').style.width='100%';setTimeout(()=>$('loading').remove(),150);
   // first look at the calendar: returning players see today's gift as soon as the town is up
-  checkDay();dailyDot();if(S.fest&&!S.fest.hi&&S.lvl>1&&!window.__testPause)setTimeout(()=>{if(!inside&&!$('modal').classList.contains('on')&&!$('board').classList.contains('on'))festHello()},900);else if(R.giftReady(S)&&(S.lvl>1||S.daily.giftN>0)&&!window.__testPause)setTimeout(()=>{if(!inside&&!$('modal').classList.contains('on')&&!$('board').classList.contains('on'))openDaily()},900);
+  checkDay();dailyDot();if(!S.hb&&S.lvl>1&&!window.__testPause)setTimeout(()=>{if(!inside&&!$('modal').classList.contains('on')&&!$('board').classList.contains('on'))houseHello()},900);else if(S.fest&&!S.fest.hi&&S.lvl>1&&!window.__testPause)setTimeout(()=>{if(!inside&&!$('modal').classList.contains('on')&&!$('board').classList.contains('on'))festHello()},900);else if(R.giftReady(S)&&(S.lvl>1||S.daily.giftN>0)&&!window.__testPause)setTimeout(()=>{if(!inside&&!$('modal').classList.contains('on')&&!$('board').classList.contains('on'))openDaily()},900);
 }
 
 /* boot */

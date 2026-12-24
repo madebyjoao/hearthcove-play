@@ -1,5 +1,5 @@
 // The Winter festival screen: a frozen board of its own. Rules are in fest.js.
-import * as F from './fest.js?v=31d559cf91';
+import * as F from './fest.js?v=a76c16a885';
 const CSS = `
 #fest{position:absolute;inset:0;z-index:28;display:none;overflow:hidden;background:linear-gradient(#1c2c6e 0,#3c5cb0 30%,#7fa6e0 52%,#e9f2ff 52.3%,#cfe0f8 100%);flex-direction:column;align-items:center;padding:calc(var(--sat) + 66px) calc(var(--sar) + 8px) calc(var(--sab) + 10px) calc(var(--sal) + 8px);gap:8px}
 #fest.on{display:flex}#fInfo{margin-top:auto;margin-bottom:auto}
@@ -27,11 +27,11 @@ const CSS = `
 #fInfo{width:100%;max-width:480px;min-height:86px;background:var(--cream);border:3px solid #fff;border-radius:20px;box-shadow:0 5px 0 #7f9fd055;padding:8px 10px;display:flex;align-items:center;gap:10px;font-size:14px;line-height:1.25}
 #fInfo .tx{flex:1}#fInfo .tx b{display:block;font:400 18px "Lilita One"}#fInfo .rb{border:2px solid #fff;border-radius:12px;background:linear-gradient(#ffd75a,#ffaa1d);box-shadow:0 3px 0 #c47a0c;padding:7px 10px;font-size:14px;white-space:nowrap}
 #fInfo .fb{flex:none;width:52px;height:52px;border-radius:16px;background:linear-gradient(#7cc4ff,#2f86e6);border:3px solid #fff;box-shadow:0 4px 0 #1f5fa8;display:grid;place-items:center}#fInfo .fb svg{width:32px;height:32px}
-#festT{left:calc(var(--sal) + 14px);top:calc(var(--sat) + 232px);width:44px;height:44px;border-radius:14px;display:none}#festT svg{width:32px;height:32px}#festT.live{display:grid}.inroom #festT{display:none!important}
+#festT{left:calc(var(--sal) + 14px);top:calc(var(--sat) + 248px);width:44px;height:44px;border-radius:14px;display:none}#festT svg{width:32px;height:32px}#festT.live{display:grid}.inroom #festT{display:none!important}
 #festT span{position:absolute;left:50%;transform:translateX(-50%);bottom:-9px;background:#2f6fd0;color:#fff;border:2px solid #fff;border-radius:9px;font:800 11px/13px Nunito;padding:0 5px}
 .ord.festc{background:#e6f0ff}.ord.festc b{color:#2f5fb0}
 .fw{display:grid;gap:8px;justify-items:center}.fw .fpic{width:112px;height:112px;object-fit:contain}
-@media (orientation:landscape) and (max-height:520px){#festT{left:calc(var(--sal) + 118px);top:calc(var(--sat) + 128px)}
+@media (orientation:landscape) and (max-height:520px){#festT{left:calc(var(--sal) + 118px);top:calc(var(--sat) + 144px)}
  #fest.on{display:grid;grid-template-columns:auto minmax(0,340px);grid-template-rows:auto auto 1fr;justify-content:center;align-content:center;column-gap:18px;padding-top:calc(var(--sat) + 56px)}#fGridBox{grid-column:1;grid-row:1/4}#fHead{grid-column:2;grid-row:1}#fTrack{grid-column:2;grid-row:2;max-width:300px;gap:5px;justify-self:center}.fs{height:42px}#fInfo{grid-column:2;grid-row:3;align-self:start}}
 `;
 export function festUI(o) {

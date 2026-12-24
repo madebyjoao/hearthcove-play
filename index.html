@@ -103,7 +103,11 @@ button{font:inherit;border:0;cursor:pointer;color:inherit}
 .mk .b::after{content:"";position:absolute;bottom:-9px;left:50%;margin-left:-7px;border:7px solid transparent;border-top-color:#fff;border-bottom:0}
 .mk .b svg{width:21px;height:21px}.mk.need .b{background:#fff4dc;width:26px;height:26px;border-width:2px;opacity:.88}.mk.need .b svg{width:17px;height:17px}.mk.need .b::after{bottom:-7px;margin-left:-5px;border-width:5px}
 .mk.task .b{background:linear-gradient(#ffe48a,#ffbf2e);animation:hop 1.6s infinite}
-.mk.lock .b{background:#efe7dc}
+.mk.lock .b{background:#efe7dc;width:26px;height:26px;border-width:2px;opacity:.8}.mk.lock .b svg{width:17px;height:17px}.mk.lock .b::after{bottom:-7px;margin-left:-5px;border-width:5px}
+.mk.now{z-index:3}.mk.now .b{width:42px;height:42px;border-radius:15px}.mk.now .b svg{width:28px;height:28px}.mk.now .n{font-size:13px;background:#fff;padding:2px 9px;box-shadow:0 2px 0 #0002}
+.chip.goal{display:block;text-align:left;min-width:150px;max-width:230px;color:inherit;padding:6px 12px 8px}.chip.goal small{display:block;font:800 12px/1.2 Nunito;color:#8a5a2c}.chip.goal b{display:block;font-size:17px;line-height:1.15}.chip.goal .pb{height:7px;margin-top:5px}
+.todo{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0 10px}.todo span{background:#fff;border:2px solid #ecd6ae;border-radius:12px;padding:4px 10px;font:800 13px Nunito}.todo .ok{background:#e2f6d3;border-color:#7cc25a}.todo .ok::before{content:"✓ "}
+.lk{display:flex;align-items:center;gap:8px;text-align:left}.lk svg{width:26px;height:26px;flex:none}
 .mk .n{margin-top:10px;font:800 11px Nunito;background:#fffc;border-radius:8px;padding:1px 6px;white-space:nowrap}
 @keyframes hop{0%,70%,100%{transform:translateY(0)}80%{transform:translateY(-6px)}90%{transform:translateY(0)}}
 #tchip{position:absolute;z-index:20;left:calc(var(--sal) + 12px);top:calc(var(--sat) + 72px);display:flex;flex-direction:column;gap:8px}
@@ -259,8 +263,8 @@ button{font:inherit;border:0;cursor:pointer;color:inherit}
 #giftB{position:absolute;right:-8px;top:-14px;width:54px;height:54px;border-radius:16px;background:#fff;border:3px solid #fff;box-shadow:0 4px 0 #0003;display:grid;place-items:center;animation:hop 1.6s infinite;z-index:3}
 #giftB svg{width:40px;height:40px}
 #giftB span{position:absolute;right:-6px;top:-6px;min-width:22px;height:22px;border-radius:11px;background:#e8533f;color:#fff;border:2px solid #fff;font:900 12px/18px Nunito}
-#dailyT{left:calc(var(--sal) + 14px);top:calc(var(--sat) + 180px);width:44px;height:44px;border-radius:14px}#dailyT svg{width:31px;height:31px}
-@media (orientation:landscape) and (max-height:520px){#dailyT{left:calc(var(--sal) + 66px);top:calc(var(--sat) + 128px)}}.inroom #dailyT{display:none!important}
+#dailyT{left:calc(var(--sal) + 14px);top:calc(var(--sat) + 196px);width:44px;height:44px;border-radius:14px}#dailyT svg{width:31px;height:31px}
+@media (orientation:landscape) and (max-height:520px){#dailyT{left:calc(var(--sal) + 66px);top:calc(var(--sat) + 144px)}}.inroom #dailyT{display:none!important}
 .ord.dailyc{background:#fff3e2}.ord.dailyc b{color:#b0552a}
 .daily{max-height:calc(100dvh - 130px);overflow-y:auto;scrollbar-width:none;margin:-4px;padding:4px}.daily::-webkit-scrollbar{display:none}.daily h2{font-size:22px!important;margin:0 0 2px!important}.daily .sm{margin:0 0 8px!important;line-height:1.25}
 .dgs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
@@ -299,7 +303,7 @@ button{font:inherit;border:0;cursor:pointer;color:inherit}
 .roundb{position:absolute;z-index:20;width:50px;height:50px;border-radius:16px;background:#fff;border:3px solid #fff;box-shadow:0 4px 0 #0003;display:grid;place-items:center;padding:0}
 .roundb svg{width:36px;height:36px}
 .roundb.dot::after{content:"";position:absolute;right:-4px;top:-4px;width:16px;height:16px;border-radius:50%;background:#e8533f;border:2px solid #fff}
-#bookT{left:calc(var(--sal) + 14px);top:calc(var(--sat) + 128px);width:44px;height:44px;border-radius:14px}#bookT svg{width:30px;height:30px}
+#bookT{left:calc(var(--sal) + 14px);top:calc(var(--sat) + 144px);width:44px;height:44px;border-radius:14px}#bookT svg{width:30px;height:30px}
 .tool.dot::after{content:"";position:absolute;right:-4px;top:-4px;width:14px;height:14px;border-radius:50%;background:#e8533f;border:2px solid #fff}
 .send{display:block;margin:4px 0 2px;padding:5px 12px;border-radius:12px;background:linear-gradient(#ffd75a,#ffaa1d);border:2px solid #fff;box-shadow:0 3px 0 #c47a0c;font-size:15px}
 .ord .rw img{width:22px;height:22px;vertical-align:-6px;object-fit:contain}
@@ -361,7 +365,7 @@ button{font:inherit;border:0;cursor:pointer;color:inherit}
 <div id="upd">Updating to the new version…</div>
 
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
-<script src="icons.js?v=31d559cf91"></script>
-<script type="module" src="app.js?v=31d559cf91"></script>
+<script src="icons.js?v=a76c16a885"></script>
+<script type="module" src="app.js?v=a76c16a885"></script>
 </body>
 </html>

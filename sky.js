@@ -87,7 +87,7 @@ if(uSnow>.001){
     const d = now(), day = set.tod === 'day'; L = day ? { ...DAY, night: 0 } : lightAt(d);
     const w = (set.snow === 2 || (set.snow !== 0 && isWinter(d))) ? 1 : 0; api.winter = !!w; api.night = L.night; U.snow.value = w;
     sun.color.set(L.sun); sun.intensity = L.si * (w ? 0.93 : 1); hemi.color.set(L.hs); hemi.groundColor.set(L.hg); hemi.intensity = L.hi; scene.fog.color.set(L.fog); api.pos = L.pos;
-    if (w && L.night < 0.5) hemi.color.lerp(dummy.set(0xe4f0ff), 0.6);
+    if (w && L.night < 0.7) { hemi.color.lerp(dummy.set(0xdce9ff), 0.75); sun.color.lerp(dummy.set(0xfff4ea), L.night < 0.05 ? 0.7 : 0.5) }   // keep snow white: warm light made it look like sand
     for (const m of glass) m.emissiveIntensity = L.win;
     for (const [m, c, o] of flats) { m.color.copy(c).multiplyScalar(L.flat); m.opacity = o * lerp(1, 0.75, L.night) }
     skyEl.style.background = `linear-gradient(${css(L.sky[0])} 0%,${css(L.sky[1])} 42%,${css(L.sky[2])} 70%,${css(L.sky[3])} 100%)`;

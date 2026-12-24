@@ -80,9 +80,9 @@ export const PLOTS = [
   { id: 'home2', m: 'b_home_B', q: 3, r: 2, n: "Weaver's House", d: 'Sails, nets and warm wool.', cost: [700, 1500, 3400], gen: 'cloth' },
   { id: 'mill', m: 'b_lumbermill', q: -6, r: 5, n: 'Sawmill', d: 'Planks for every repair in town.', cost: [900, 1800, 4000], gen: 'wood' },
   { id: 'home3', m: 'b_home_A', q: 1, r: 6, n: 'Harbour Cottage', d: 'Empty since the storm. Gives energy and gems.', cost: [500, 1200, 2600] },
-  { id: 'tower', m: 'b_tower_A', q: 7, r: -1, n: 'Stargazer Tower', d: "Mirel's tower. Something glows inside.", cost: [1500, 3000, 6000], gen: 'alch', need: 5 },
-  { id: 'roost', m: 'b_tower_B', q: 7, r: -5, n: 'Dragon Roost', d: 'Dragons nest here and help the town. Each level adds a nest.', cost: [600, 1800, 4000], dragon: 'ember', need: 3 },
-  { id: 'keep', m: 'b_castle', q: 4, r: -7, n: 'Hearthcove Keep', d: 'The old keep on the hill. Its vault holds gems.', cost: [3000, 6000, 12000], gen: 'gem', need: 8 },
+  { id: 'tower', m: 'b_tower_A', q: 7, r: -1, n: 'Stargazer Tower', d: "Mirel's tower. Something glows inside.", cost: [1500, 3000, 6000], gen: 'alch' },
+  { id: 'roost', m: 'b_tower_B', q: 7, r: -5, n: 'Dragon Roost', d: 'Dragons nest here and help the town. Each level adds a nest.', cost: [600, 1800, 4000], dragon: 'ember' },
+  { id: 'keep', m: 'b_castle', q: 4, r: -7, n: 'Hearthcove Keep', d: 'The old keep on the hill. Its vault holds gems.', cost: [3000, 6000, 12000], gen: 'gem' },
 ];
 // Level III takes four level I trunks. You start with one, so the Market's second level gives gold instead of a fifth.
 export const plotGifts = (p, lv) => p.gen === 'coin' && lv === 2 ? [{ k: 'coin', t: 5 }] : p.gen ? [{ g: p.gen, l: lv === 3 ? 2 : 1 }] : p.dragon ? [{ k: BREEDS[lv - 1], t: 1 }, { k: BREEDS[lv - 1], t: 1 }] : [{ k: 'bolt', t: Math.min(3, lv) }, { k: 'gem', t: lv }];
@@ -112,7 +112,7 @@ export function fresh(now = Date.now()) {
   return {
     v: SAVE_V, coins: 200, gems: 40, energy: ENERGY_MAX, eAt: now, fire: 0, xp: 0, lvl: 1,
     board: freshBoard(), store: [], slots: STORE_START, gifts: [], orders: [], oid: 0,
-    disc: { hearth: 1, coin: 1, bolt: 0 }, unl: { hearth: 1, coin: 1 }, roost: [], trophy: {}, emberAcc: 0, tideAcc: 0, tideAt: now, rooms: {},
+    disc: { hearth: 1, coin: 1, bolt: 0 }, unl: { hearth: 1, coin: 1 }, roost: [], trophy: {}, emberAcc: 0, tideAcc: 0, tideAt: now, rooms: {}, hb: 1,
     plots: Object.fromEntries(PLOTS.map(p => [p.id, p.start || 0])),
   };
 }
@@ -285,12 +285,25 @@ export function roomOpen(S, room) {
   return (S.plots[room.b] || 0) >= room.need && (i === 0 || roomDone(S, list[i - 1]));
 }
 export const buildingDone = (S, b) => buildingRooms(b).length > 0 && buildingRooms(b).every(r => roomDone(S, r));
+// ---------- one house at a time ----------
+// The town is restored in this order. A house is finished at level 3 with every room decorated; only then does the next one open.
+// What you already built stays and works; a house that isn't open can't be upgraded or newly decorated (changing styles is always free).
+export const HOUSE_ORDER = ['tavern', 'home1', 'forge', 'roost', 'home3', 'market', 'windmill', 'home2', 'temple', 'mill', 'tower', 'keep'];
+export const houseDone = (S, id) => (S.plots[id] || 0) >= 3 && buildingDone(S, id);
+export const openHouse = S => HOUSE_ORDER.find(id => !houseDone(S, id)) || null;            // null: the whole town is finished
+export const houseOpen = (S, id) => !!S.free || openHouse(S) === id;                        // S.free: tests only
+export const housesDone = S => HOUSE_ORDER.filter(id => houseDone(S, id)).length;
+// progress of one house: 3 levels plus every decoration
+export function houseSteps(S, id) {
+  const rs = buildingRooms(id), spots = rs.reduce((a, r) => a + r.spots.length, 0), have = rs.reduce((a, r) => a + r.spots.filter(s => S.rooms?.[r.id]?.[s] != null).length, 0), lv = S.plots[id] || 0;
+  return { lv, spots, have, rooms: rs.length, roomsDone: rs.filter(r => roomDone(S, r)).length, k: (lv + have) / (3 + spots) };
+}
 // buy a spot (or switch style for free if already bought). Returns {energy, roomDone, buildingDone} or null.
 export function buySpot(S, room, spot, style) {
   S.rooms ||= {}; S.rooms[room.id] ||= {};
   const had = S.rooms[room.id][spot] != null;
   if (had) { S.rooms[room.id][spot] = style; return { energy: 0, switched: true }; }
-  if (!roomOpen(S, room)) return null;
+  if (!roomOpen(S, room) || !houseOpen(S, room.b)) return null;
   const c = spotCost(room, spot); if (S.coins < c) return null;
   S.coins -= c; S.rooms[room.id][spot] = style;
   let energy = spotEnergy(room, spot), rd = false, bd = false;
@@ -340,7 +353,7 @@ const TASKS = {
 };
 export const taskText = t => TASKS[t.id].n(t);
 export function cheapestSpot(S) {
-  let m = null; for (const r of ROOMS) if (roomOpen(S, r)) for (const s of r.spots) if (S.rooms?.[r.id]?.[s] == null) { const c = spotCost(r, s); if (m == null || c < m) m = c; } return m;
+  let m = null; for (const r of ROOMS) if (houseOpen(S, r.b) && roomOpen(S, r)) for (const s of r.spots) if (S.rooms?.[r.id]?.[s] == null) { const c = spotCost(r, s); if (m == null || c < m) m = c; } return m;
 }
 export function newTasks(S, ctx = {}, rnd = Math.random, prev = []) {
   const pick = pool => { let p = pool.filter(id => !TASKS[id].ok || TASKS[id].ok(S, ctx)); const q = p.filter(id => !prev.includes(id)); if (q.length) p = q; return p[Math.floor(rnd() * p.length)]; };
