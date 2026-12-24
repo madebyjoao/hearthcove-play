@@ -312,6 +312,47 @@ export function buySpot(S, room, spot, style) {
   return { energy, roomDone: rd, buildingDone: bd };
 }
 
+// ---------- public places ----------
+// Each finished house opens a public place next door. It is restored piece by piece, each piece in one of three styles.
+// S.parks = { id: { piece: style } }. Places are extra: they never hold up the next house.
+export const PLACES = {
+  green: { n: 'Harbour Green', after: 'tavern', d: 'The old town garden, right by the square.', cost: 2400, pieces: { paths: 'Paths', centre: 'Fountain', trees: 'Trees', beds: 'Flower beds', benches: 'Benches', lamps: 'Lamps', fence: 'Fence and gate' } },
+  pond: { n: 'Lily Pond', after: 'home1', d: "Fen's favourite spot for a quiet afternoon.", cost: 2400, pieces: { paths: 'Path', centre: 'Pond', bridge: 'Bridge', trees: 'Trees', benches: 'Benches', lamps: 'Lamps', fence: 'Fence and gate' } },
+  play: { n: 'Ember Playground', after: 'forge', d: 'The smith promised the children a slide.', cost: 3000, pieces: { paths: 'Paths', centre: 'Slide tower', swings: 'Swings', seesaw: 'Seesaw', sand: 'Sandpit', trees: 'Trees', fence: 'Fence and gate' } },
+  hill: { n: 'Skyview Hill', after: 'roost', d: 'The best place to watch the dragons fly.', cost: 3600, pieces: { paths: 'Paths', centre: 'Hill and steps', scope: 'Telescope', trees: 'Trees', benches: 'Benches', lamps: 'Lamps', fence: 'Fence and gate' } },
+  market: { n: 'Flower Market', after: 'home3', d: 'Fresh flowers every morning.', cost: 3600, pieces: { paths: 'Paving', centre: 'Flower tower', stalls: 'Stalls', beds: 'Flower beds', benches: 'Benches', lamps: 'Lamps', fence: 'Fence and gate' } },
+  band: { n: 'Bandstand', after: 'market', d: 'Where the town dances on Sundays.', cost: 4200, pieces: { paths: 'Paths', centre: 'Bandstand', seats: 'Seats', beds: 'Flower beds', trees: 'Trees', lamps: 'Lamps', fence: 'Fence and gate' } },
+};
+const PIECEW = { centre: 1.9, stalls: 1.4, scope: 1.3, bridge: 1.3 };
+export const placeOpen = (S, id) => houseDone(S, PLACES[id].after);
+export const pieceCost = (id, k) => { const c = PLACES[id], ks = Object.keys(c.pieces), t = ks.reduce((a, x) => a + (PIECEW[x] || 0.85), 0); return Math.round(c.cost * (PIECEW[k] || 0.85) / t / 10) * 10 };
+export const pieceEnergy = (id, k) => Math.round(2 + pieceCost(id, k) / 150);
+export const PLACE_BONUS = { energy: 25, gems: 5 };
+export const placeHave = (S, id) => Object.keys(PLACES[id].pieces).filter(k => S.parks?.[id]?.[k] != null).length;
+export const placeDone = (S, id) => placeHave(S, id) === Object.keys(PLACES[id].pieces).length;
+export const nextPiece = (S, id) => Object.keys(PLACES[id].pieces).filter(k => S.parks?.[id]?.[k] == null).map(k => pieceCost(id, k)).sort((a, b) => a - b)[0] ?? null;
+// restore a piece (or change its style for free). Returns { energy, gems, done } or null.
+export function buyPiece(S, id, k, style) {
+  if (!placeOpen(S, id)) return null; const own = S.parks?.[id]?.[k] != null, c = pieceCost(id, k); if (!own && S.coins < c) return null;
+  ((S.parks ||= {})[id] ||= {})[k] = style; if (own) return { energy: 0, gems: 0, switched: true };
+  S.coins -= c; const done = placeDone(S, id), energy = pieceEnergy(id, k) + (done ? PLACE_BONUS.energy : 0), gems = done ? PLACE_BONUS.gems : 0; S.energy += energy; S.gems += gems; return { energy, gems, done };
+}
+// ---------- the mayor ----------
+// Everything restored counts for the town score; the score raises your rank, and every rank has a reward to collect once.
+export const POINTS = { level: 2, spot: 1, piece: 2, house: 5, place: 6 };
+export function townScore(S) {
+  let n = 0; for (const p of PLOTS) n += (S.plots[p.id] || 0) * POINTS.level + (houseDone(S, p.id) ? POINTS.house : 0);
+  for (const r of ROOMS) n += r.spots.filter(s => S.rooms?.[r.id]?.[s] != null).length * POINTS.spot;
+  for (const id in PLACES) n += placeHave(S, id) * POINTS.piece + (placeDone(S, id) ? POINTS.place : 0); return n;
+}
+export const RANKS = [ // [score, name, reward]
+  [0, 'Newcomer'], [15, 'Helping Hand', { coins: 150, energy: 15 }], [35, 'Caretaker', { coins: 250, gems: 5 }], [60, 'Town Builder', { coins: 350, energy: 25 }], [90, 'Councillor', { coins: 500, gems: 10 }],
+  [130, 'Deputy Mayor', { coins: 700, energy: 35 }], [175, 'Mayor', { coins: 1000, gems: 20 }], [230, 'Beloved Mayor', { coins: 1200, energy: 50 }], [290, 'Grand Mayor', { coins: 1600, gems: 25 }], [350, 'Lord Mayor', { coins: 2000, energy: 60 }], [410, 'Legend of the Cove', { coins: 3000, gems: 50 }],
+];
+export const rankOf = S => { const n = townScore(S); let i = 0; while (i + 1 < RANKS.length && n >= RANKS[i + 1][0]) i++; return i };
+export const rankReady = S => rankOf(S) > (S.mayor || 0);          // S.mayor: the last rank whose reward was collected
+export function claimRank(S) { if (!rankReady(S)) return null; const i = S.mayor = (S.mayor || 0) + 1, [, n, w] = RANKS[i]; S.coins += w.coins || 0; S.energy += w.energy || 0; S.gems += w.gems || 0; return { i, n, ...w } }
+
 // ---------- daily gifts and daily tasks ----------
 // S.daily = { day, giftN (gifts opened so far), giftDay (day of the last one), tasks: [{ id, goal, have, got, k?, t? }], chest }
 // Days are the phone's own calendar days. A missed day never resets the calendar: you carry on where you stopped.
@@ -347,7 +388,7 @@ const TASKS = {
   burn: { goal: (S, r) => 4 + Math.floor(r * 3), n: t => `Burn ${t.goal} items in the hearth fire` },
   collect: { goal: (S, r) => 3 + Math.floor(r * 3), n: t => `Collect ${t.goal} coin, gem or energy items` },
   make: { goal: () => 2, n: t => `Make ${t.goal} × ${CH[t.k].names[t.t]}` },
-  deco: { goal: () => 1, n: () => 'Decorate 1 spot in a room', ok: S => { const c = cheapestSpot(S); return c != null && c <= Math.max(S.coins, 250 + 60 * S.lvl); } },
+  deco: { goal: () => 1, n: () => 'Decorate a room or a public place', ok: S => { const c = cheapestSpot(S); return c != null && c <= Math.max(S.coins, 250 + 60 * S.lvl); } },
   hello: { goal: () => 3, n: t => `Say hello to ${t.goal} villagers in town` },
   pet: { goal: () => 3, n: t => `Pet the animals ${t.goal} times`, ok: (S, ctx) => (ctx.animals || 0) > 0 },
 };

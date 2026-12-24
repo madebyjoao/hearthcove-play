@@ -1,20 +1,21 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import * as R from './rules.js?v=b3f9eb06ed';
-import {LOOK,STYLE_NAMES} from './rooms.js?v=b3f9eb06ed';
-import {buildHouse,buildRuin,buildYard,mergeStatic,makeStyler,stepCritter,chimneyTops,houseHeight,HOUSES,piece} from './houses.js?v=b3f9eb06ed';
-import {grandPieces} from './grand.js?v=b3f9eb06ed';
-import {makeSky} from './sky.js?v=b3f9eb06ed';
-import * as FE from './fest.js?v=b3f9eb06ed';
-import {festUI} from './festui.js?v=b3f9eb06ed';
-import {makeSound} from './sound.js?v=b3f9eb06ed';
-import * as LD from './land.js?v=b3f9eb06ed';
-import {PARKS,makeParks} from './parks.js?v=b3f9eb06ed';
+import * as R from './rules.js?v=1949495135';
+import {LOOK,STYLE_NAMES} from './rooms.js?v=1949495135';
+import {buildHouse,buildRuin,buildYard,mergeStatic,makeStyler,stepCritter,chimneyTops,houseHeight,HOUSES,piece} from './houses.js?v=1949495135';
+import {grandPieces} from './grand.js?v=1949495135';
+import {makeSky} from './sky.js?v=1949495135';
+import * as FE from './fest.js?v=1949495135';
+import {festUI} from './festui.js?v=1949495135';
+import {makeSound} from './sound.js?v=1949495135';
+import * as LD from './land.js?v=1949495135';
+import {PARKS,makeParks} from './parks.js?v=1949495135';
+import {placeUI} from './placeui.js?v=1949495135';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;
-const VERSION='0.14.0';
+const VERSION='0.15.0';
 const SAVE='hearthcove-preview-v1'; // keep this key: saves must survive updates
 $('ver').textContent='v'+VERSION;
 if(navigator.standalone)document.documentElement.classList.add('sa');
@@ -454,7 +455,8 @@ addEventListener('resize',onRot);addEventListener('orientationchange',onRot);win
 /* ---------- TOWN (three.js) ---------- */
 let townActive=true,town=null,peek=false,openP=null;
 const sheet=$('sheet');
-function closeSheet(){sheet.classList.remove('on')}
+let sheetEnd=null;
+function closeSheet(){sheet.classList.remove('on');const f=sheetEnd;sheetEnd=null;if(f)f()}
 $('shX').onclick=closeSheet;
 
 // town model: the .glb file on the home-screen app; a base64 copy where .glb can't be served (claude.ai)
@@ -759,8 +761,9 @@ async function startTown(){
     critters.length=0;Object.values(plotObj).forEach(o=>critters.push(...(o.userData.critters||[])));
     snowTown(g);if(sky.ready){if(S.deco?.lights)festDeco();else lampLight()}
     if(anim){g.scale.setScalar(.01);g.userData.grow=0}
-    pickables.length=0;Object.values(plotObj).forEach(o=>o.children.forEach(m=>{if(m.userData.hit)pickables.push(m)}));
+    repick();
   }
+  function repick(){pickables.length=0;for(const o of [...Object.values(plotObj),...Object.values(parkObj)])o.children.forEach(m=>{if(m.userData.hit)pickables.push(m)})}
   // light on the ground by every lamp and in front of every restored house
   function lampLight(){
     const lb=new THREE.Box3().setFromObject(get('h_lantern_mini')),ly=(lb.min.y+(lb.max.y-lb.min.y)*.82)*1.15,heads=lampAt.map(([x,z])=>[x,ly+.1,z+.24]),pools=lampAt.map(([x,z])=>[x,z,2.6]);
@@ -772,10 +775,17 @@ async function startTown(){
   lampLight();
 
   // ---- public places (parks.js) ----
-  const parks=makeParks(THREE,{nget,kget,style:m=>ostyle(m),sign:(t,w,bg,fg)=>piece(THREE,'sign',t,0,0,0,w,bg,fg)});
-  function setPark(id){const old=parkObj[id];if(old)world.remove(old);const c={...PARKS[id],...LD.LOTS[PARKS[id].after],lot:PARKS[id].after},st=S.parks?.[id];if(!st)return;clearLot(c.lot);const {g,lamps}=parks.build(id,st),keep=new THREE.Group();
+  const parkHit=new THREE.BoxGeometry(20,2,16.4),parks=makeParks(THREE,{nget,kget,style:m=>ostyle(m),sign:(t,w,bg,fg)=>piece(THREE,'sign',t,0,0,0,w,bg,fg)});
+  // state: the pieces that are restored, { piece: style }; {} is an overgrown lot, null is a plain meadow
+  const full=id=>Object.fromEntries(Object.keys(R.PLACES[id].pieces).map(k=>[k,S.parks?.[id]?.[k]??0]));
+  function setPark(id,st=peek?full(id):S.parks?.[id]||(R.placeOpen(S,id)?{}:null)){
+    const old=parkObj[id];if(old){world.remove(old);old.traverse(m=>{if((m.isMesh||m.isPoints)&&!m.userData.hit)m.geometry.dispose()});delete parkObj[id]}
+    if(!st){repick();if(sky.ready)lampLight();return}
+    const lot=LD.LOTS[PARKS[id].after];clearLot(PARKS[id].after);const {g,lamps}=parks.build(id,st),keep=new THREE.Group();
     // water and jets stay as they are, the rest is joined per material
-    [...g.children].forEach(o=>{if(o.isPoints||o.isInstancedMesh||o.userData.nosnow)keep.add(o)});const m=mergeStatic(THREE,g,'','out');const all=new THREE.Group();all.add(m,keep);all.scale.setScalar(TS);all.position.set(c.x,.01,c.z);all.userData.lamps=lamps.map(([x,y,z])=>[c.x+x*TS,y*TS+.02,c.z+z*TS+.1]);world.add(all);parkObj[id]=all;snowTown(all);lampLight()}
+    [...g.children].forEach(o=>{if(o.isPoints||o.isInstancedMesh||o.userData.nosnow)keep.add(o)});const m=mergeStatic(THREE,g,'','out'),all=new THREE.Group();all.add(m,keep);all.scale.setScalar(TS);all.position.set(lot.x,.01,lot.z);
+    const h=new THREE.Mesh(parkHit,hitM);h.position.y=1;h.userData.hit=1;h.userData.park=id;all.add(h);
+    all.userData.lamps=lamps.map(([x,y,z])=>[lot.x+x*TS,y*TS+.02,lot.z+z*TS+.1]);world.add(all);parkObj[id]=all;snowTown(all);lampLight();repick()}
   // ---- decorations won at the Winter festival: they stay in town ----
   let decoG=null,train=null;
   function festDeco(){
@@ -830,15 +840,15 @@ async function startTown(){
       goal.tx-=dx*k;goal.tz-=dy*k/Math.sin(rig.el);goal.tx=Math.max(-30,Math.min(38,goal.tx));goal.tz=Math.max(-22,Math.min(21,goal.tz));
       if(tapStart&&Math.hypot(e.clientX-tapStart.x,e.clientY-tapStart.y)>10)tapStart=null}
     p.x=e.clientX;p.y=e.clientY;
-    if(ptrs.size===2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);const f=fitDist();goal.dist=Math.max(f*.4,Math.min(f*(cam.aspect<1?1.45:1.3),dist0*pinch0/d))}});
+    if(ptrs.size===2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);const f=fitDist();goal.dist=Math.max(f*.4,Math.min(f*(cam.aspect<1?1.45:1.15),dist0*pinch0/d))}});
   const up=e=>{ptrs.delete(e.pointerId);if(tapStart&&ptrs.size===0&&performance.now()-tapStart.t<400)pick(e.clientX,e.clientY);if(ptrs.size===0)tapStart=null};
   wrap.addEventListener('pointerup',up);wrap.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);tapStart=null});
-  wrap.addEventListener('wheel',e=>{e.preventDefault();if(inside)return;const f=fitDist();goal.dist=Math.max(f*.4,Math.min(f*(cam.aspect<1?1.45:1.3),goal.dist*(1+e.deltaY*.001)))},{passive:false});
+  wrap.addEventListener('wheel',e=>{e.preventDefault();if(inside)return;const f=fitDist();goal.dist=Math.max(f*.4,Math.min(f*(cam.aspect<1?1.45:1.15),goal.dist*(1+e.deltaY*.001)))},{passive:false});
   const ray=new THREE.Raycaster();
   function pick(x,y){const r=wrap.getBoundingClientRect();ray.setFromCamera({x:(x-r.left)/r.width*2-1,y:-(y-r.top)/r.height*2+1},cam);
     const wh=ray.intersectObjects(walkPick,false)[0];if(wh){talk(wh.object.userData.walker);return}
     const ah=petAt(x-r.left,y-r.top);if(ah){petIt(ah,x,y);return}
-    const h=ray.intersectObjects(pickables,false)[0];if(h&&h.object.userData.plot)openPlot(h.object.userData.plot);else closeSheet()}
+    const h=ray.intersectObjects(pickables,false)[0];if(h&&h.object.userData.plot)openPlot(h.object.userData.plot);else if(h&&h.object.userData.park){if(!places.busy())places.open(h.object.userData.park)}else closeSheet()}
 
   // markers
   const marks=$('marks');const mk={};
@@ -847,9 +857,10 @@ async function startTown(){
   function goHouse(id){const p=PLOTS.find(x=>x.id===id);openPlot(p);goal.dist=Math.min(goal.dist,fitDist()*.6)}
   // the open house just changed: say so and lead the way to the next one
   function houseParty(was){
-    const now=R.openHouse(S);if(!was||now===was)return;const a=PLOTS.find(p=>p.id===was),b=now&&PLOTS.find(p=>p.id===now),n=R.housesDone(S);
+    const now=R.openHouse(S);if(!was||now===was)return;const a=PLOTS.find(p=>p.id===was),b=now&&PLOTS.find(p=>p.id===now),n=R.housesDone(S),pl=Object.keys(R.PLACES).find(k=>R.PLACES[k].after===was);S.ph=1;save();
     setTimeout(()=>{snd.play('level');for(let k=0;k<7;k++)setTimeout(()=>burst(innerWidth*(.15+Math.random()*.7),innerHeight*(.15+Math.random()*.5),60+Math.random()*60),k*160);
-      modal(`<div class="fw"><h2 class="tt">${a.n} is finished!</h2><img class="fpic" src="${I.chest_coins}" alt=""><p>${b?`${n} of ${PLOTS.length} houses done. Next up:<br><b>${b.n}</b><br>${b.d}`:'<b>Every house in Hearthcove is finished.</b><br>What a town you made!'}</p><button class="btn tt" id="hNext">${b?'Show me':'Look at my town'}</button></div>`);
+      modal(`<div class="fw"><h2 class="tt">${a.n} is finished!</h2><img class="fpic" src="${I.chest_coins}" alt=""><p>${b?`${n} of ${PLOTS.length} houses done. Next up:<br><b>${b.n}</b><br>${b.d}`:'<b>Every house in Hearthcove is finished.</b><br>What a town you made!'}</p>${pl?`<p>New next door: <b>${R.PLACES[pl].n}</b></p>`:''}<button class="btn tt" id="hNext">${b?'Next house':'Look at my town'}</button>${pl?`<button class="btn blue tt" id="hPark">See ${R.PLACES[pl].n}</button>`:''}</div>`);
+      if(pl)$('hPark').onclick=async()=>{closeModal();if(inside)await exitRoom();places.open(pl)};
       $('hNext').onclick=async()=>{closeModal();if(inside)await exitRoom();if(b)goHouse(b.id);else{goal.tx=0;goal.tz=0;goal.dist=fitDist()}}},2300)}
   function houseHello(){S.hb=1;save();const c=R.openHouse(S),p=c&&PLOTS.find(x=>x.id===c);
     modal(`<div class="fw"><h2 class="tt">One house at a time</h2><p>To keep things clear, one house is open now. Bring it to level 3 and decorate every room, and the next one opens.<br><b>Everything you built stays.</b></p>${p?`<p>Your house now: <b>${p.n}</b></p>`:''}<button class="btn tt" id="hNext">${p?'Show me':'Great'}</button></div>`);
@@ -863,6 +874,9 @@ async function startTown(){
       e.innerHTML=now?`<div class="b"><svg viewBox="0 0 40 40"><use href="#i-${lv<3&&(can||!lv)?'hammer':st.lv?'door':'coin'}"/></svg></div><div class="n">${p.n} · ${Math.floor(st.k*100)}%</div>`:'<div class="b"><svg viewBox="0 0 40 40"><use href="#i-lock"/></svg></div>';
       e.onclick=()=>openPlot(p);marks.appendChild(e);mk[p.id]=e;e.userData=p});
     const l=document.createElement('div');l.className='mk lock';l.innerHTML=`<div class="b"><svg viewBox="0 0 40 40"><use href="#i-lock"/></svg></div><div class="n">Misty Isle · Level 10</div>`;marks.appendChild(l);mk._isle=l;
+    // public places: a finished house opens the one next door
+    if(!peek)for(const id in PARKS)if(!parkObj[id]&&R.placeOpen(S,id))setPark(id);
+    for(const k in mk)if(k.startsWith('p_'))delete mk[k];places.marks((k,e,at)=>{marks.appendChild(e);mk[k]=e;markAt[k]=at});
     // where you are: tap it to go to the house that is open now
     const n=R.housesDone(S),st=cur&&R.houseSteps(S,cur),cp=cur&&PLOTS.find(p=>p.id===cur);
     $('tchip').innerHTML=cur?`<button class="chip goal"><small>House ${n+1} of ${PLOTS.length}</small><b>${cp.n}</b><i class="pb"><i style="width:${Math.max(3,Math.round(st.k*100))}%"></i></i></button>`:`<div class="chip goal"><small>All ${PLOTS.length} houses</small><b>Town finished!</b><i class="pb"><i style="width:100%"></i></i></div>`;
@@ -873,7 +887,7 @@ async function startTown(){
   function placeMarks(){
     const w=wrap.clientWidth,h=wrap.clientHeight;if(chipN--<=0){chipN=20;const r=$('tchip').getBoundingClientRect(),t=wrap.getBoundingClientRect();chipR=[r.right-t.left,r.bottom-t.top]}
     for(const [id,e] of Object.entries(mk)){
-      if(id==='_isle')v3.copy(lockSpot);else{const p=PLOTS.find(x=>x.id===id);v3.copy(hx(p.q,p.r));v3.y=(plotObj[id]?.userData.h||1)*.92+.1}
+      if(id==='_isle')v3.copy(lockSpot);else if(markAt[id])v3.set(...markAt[id]);else{const p=PLOTS.find(x=>x.id===id);v3.copy(hx(p.q,p.r));v3.y=(plotObj[id]?.userData.h||1)*.92+.1}
       if(id==='_isle'&&peek){e.style.opacity=0;continue}
       v3.project(cam);
       if(v3.z>1){e.style.opacity=0;continue}
@@ -881,8 +895,11 @@ async function startTown(){
       e.style.opacity=under?0:1;e.style.pointerEvents=under?'none':'';e.style.left=X+'px';e.style.top=Y+'px';
     }
   }
+  const markAt={};
+  const places=placeUI({R,S:()=>S,$,fmt,modal,closeModal,toast,hud,save,hit,snd,burst,showView,setPark,closeSheet,onClose:f=>{sheetEnd=f},goal,fitDist,goHouse,house:id=>PLOTS.find(p=>p.id===id).n,lot:id=>LD.LOTS[PARKS[id].after],spot:(id,k)=>PARKS[id].spots[k],land:()=>wrap.clientWidth>wrap.clientHeight,peek:()=>peek,refresh:()=>buildMarks(),
+    dust:(x,z)=>dust(new THREE.Vector3(x,.1,z)),screen:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(cam);return {x:(v.x+1)/2*wrap.clientWidth,y:(1-v.y)/2*wrap.clientHeight}}});
   function openPlot(p){
-    if(peek)return;
+    if(peek)return;places.end();
     const lv=S.plots[p.id],cur=R.openHouse(S),locked=!R.houseOpen(S,p.id)&&!R.houseDone(S,p.id),cp=cur&&PLOTS.find(x=>x.id===cur),st=R.houseSteps(S,p.id);
     $('shT').textContent=p.n;$('shL').textContent=`Level ${lv}/3`;
     let h=`<p>${p.d}</p><div class="steps">${[1,2,3].map(k=>`<i class="${k<=lv?'on':''}"></i>`).join('')}</div>`;
@@ -921,7 +938,7 @@ async function startTown(){
   const growing=[];
   $('restoreAll').onclick=()=>{
     peek=!peek;$('restoreAll').textContent=peek?'Back to my town':'Peek: restored town';closeSheet();
-    PLOTS.forEach(p=>setPlot(p,true));buildMarks();
+    PLOTS.forEach(p=>setPlot(p,true));for(const id in PARKS)setPark(id);buildMarks();
   };
 
   // dragons from the roost fly around town
@@ -1578,11 +1595,11 @@ async function startTown(){
   snowTown(world);sky.ready=1;S.set||={};sky.options(S.set);snd.options(S.set);
   frame();
   parks.pixels(wrap.clientHeight*RD.getPixelRatio());
-  town={goHouse,setPark,houseHello,houseParty,land:()=>({LD,plaza:[gingerSpot,snowSpot]}),lot:id=>LD.LOTS[PARKS[id].after],sky,festDeco,lookPlaza(){goal.tx=0;goal.tz=.4;goal.dist=fitDist()*.42},animalScreen:()=>critters.map(c=>{const v=c.o.getWorldPosition(new THREE.Vector3());v.y+=.16;v.project(cam);const r=wrap.getBoundingClientRect();return {kind:c.kind,x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}}).filter(a=>a.x>90&&a.x<r0().x-90&&a.y>(innerHeight<500?90:230)&&a.y<r0().y-110&&document.elementFromPoint(a.x,a.y)?.tagName==='CANVAS'),animals:()=>critters.map(c=>({kind:c.kind,x:c.o.position.x,z:c.o.position.z,idle:!!c.idle})),room:k=>focusRoom(k),rebuild(){PLOTS.forEach(p=>setPlot(p,false));buildMarks()},inside:()=>inside,enter:enterBuilding,exit:exitRoom,pick:s=>openPick(s),buy:s=>buy(s),resize:townResize,open:id=>openPlot(PLOTS.find(p=>p.id===id)),refresh(){buildMarks();resize()},dragons,life:()=>({walkers:walkers.map(w=>[w.name,+w.o.position.x.toFixed(1),+w.o.position.z.toFixed(1)]),gulls:gulls.length,boat:[+sailer.position.x.toFixed(1),+sailer.position.z.toFixed(1)],head:(()=>{const d=new THREE.Vector3(1,0,0).applyQuaternion(sailer.quaternion);return [+d.x.toFixed(2),+d.z.toFixed(2)]})(),puffs:puffsS.length,fan:plotObj.windmill.children.some(c=>c.userData.part==='fan')}),reopen(){if(openP&&sheet.classList.contains('on'))openPlot(openP)}};
+  town={goHouse,setPark,places,houseHello,houseParty,land:()=>({LD,plaza:[gingerSpot,snowSpot]}),lot:id=>LD.LOTS[PARKS[id].after],sky,festDeco,lookPlaza(){goal.tx=0;goal.tz=.4;goal.dist=fitDist()*.42},animalScreen:()=>critters.map(c=>{const v=c.o.getWorldPosition(new THREE.Vector3());v.y+=.16;v.project(cam);const r=wrap.getBoundingClientRect();return {kind:c.kind,x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}}).filter(a=>a.x>90&&a.x<r0().x-90&&a.y>(innerHeight<500?90:230)&&a.y<r0().y-110&&document.elementFromPoint(a.x,a.y)?.tagName==='CANVAS'),animals:()=>critters.map(c=>({kind:c.kind,x:c.o.position.x,z:c.o.position.z,idle:!!c.idle})),room:k=>focusRoom(k),rebuild(){PLOTS.forEach(p=>setPlot(p,false));buildMarks()},inside:()=>inside,enter:enterBuilding,exit:exitRoom,pick:s=>openPick(s),buy:s=>buy(s),resize:townResize,open:id=>openPlot(PLOTS.find(p=>p.id===id)),refresh(){buildMarks();resize()},dragons,life:()=>({walkers:walkers.map(w=>[w.name,+w.o.position.x.toFixed(1),+w.o.position.z.toFixed(1)]),gulls:gulls.length,boat:[+sailer.position.x.toFixed(1),+sailer.position.z.toFixed(1)],head:(()=>{const d=new THREE.Vector3(1,0,0).applyQuaternion(sailer.quaternion);return [+d.x.toFixed(2),+d.z.toFixed(2)]})(),puffs:puffsS.length,fan:plotObj.windmill.children.some(c=>c.userData.part==='fan')}),reopen(){if(openP&&sheet.classList.contains('on'))openPlot(openP)}};
   window.__town=Object.assign(T0,{RD,scene,cam,rig,goal,boats,tick,rScene,rCam,step(sec,fps=12){T0.paused=true;const r=RD.render;RD.render=()=>{};for(let k=0;k<sec*fps;k++)tick(1/fps);RD.render=r;RD.shadowMap.needsUpdate=true;tick(.001);return {calls:RD.info.render.calls,tris:RD.info.render.triangles}}});
   $('lbar').style.width='100%';setTimeout(()=>$('loading').remove(),150);
   // first look at the calendar: returning players see today's gift as soon as the town is up
-  checkDay();dailyDot();if(!S.hb&&S.lvl>1&&!window.__testPause)setTimeout(()=>{if(!inside&&!$('modal').classList.contains('on')&&!$('board').classList.contains('on'))houseHello()},900);else if(S.fest&&!S.fest.hi&&S.lvl>1&&!window.__testPause)setTimeout(()=>{if(!inside&&!$('modal').classList.contains('on')&&!$('board').classList.contains('on'))festHello()},900);else if(R.giftReady(S)&&(S.lvl>1||S.daily.giftN>0)&&!window.__testPause)setTimeout(()=>{if(!inside&&!$('modal').classList.contains('on')&&!$('board').classList.contains('on'))openDaily()},900);
+  checkDay();dailyDot();const quiet=f=>setTimeout(()=>{if(!inside&&!$('modal').classList.contains('on')&&!$('board').classList.contains('on'))f()},900);if(S.hb&&places.waiting()&&!window.__testPause)quiet(places.hello);else if(!S.hb&&S.lvl>1&&!window.__testPause)setTimeout(()=>{if(!inside&&!$('modal').classList.contains('on')&&!$('board').classList.contains('on'))houseHello()},900);else if(S.fest&&!S.fest.hi&&S.lvl>1&&!window.__testPause)setTimeout(()=>{if(!inside&&!$('modal').classList.contains('on')&&!$('board').classList.contains('on'))festHello()},900);else if(R.giftReady(S)&&(S.lvl>1||S.daily.giftN>0)&&!window.__testPause)setTimeout(()=>{if(!inside&&!$('modal').classList.contains('on')&&!$('board').classList.contains('on'))openDaily()},900);
 }
 
 /* boot */
