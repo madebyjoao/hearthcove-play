@@ -1,5 +1,5 @@
 // The Winter festival screen: a frozen board of its own. Rules are in fest.js.
-import * as F from './fest.js?v=a76c16a885';
+import * as F from './fest.js?v=b3f9eb06ed';
 const CSS = `
 #fest{position:absolute;inset:0;z-index:28;display:none;overflow:hidden;background:linear-gradient(#1c2c6e 0,#3c5cb0 30%,#7fa6e0 52%,#e9f2ff 52.3%,#cfe0f8 100%);flex-direction:column;align-items:center;padding:calc(var(--sat) + 66px) calc(var(--sar) + 8px) calc(var(--sab) + 10px) calc(var(--sal) + 8px);gap:8px}
 #fest.on{display:flex}#fInfo{margin-top:auto;margin-bottom:auto}

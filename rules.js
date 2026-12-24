@@ -69,20 +69,20 @@ export const GEN = {
 export const GEN_MAX = 3;
 export const GEN_DROP = { 1: [1, 0, 0], 2: [0.6, 0.4, 0], 3: [0.3, 0.5, 0.2] };
 
-// Town plots. Restoring (level 1) and upgrading (2) give a level 1 generator; level 3 gives a level 2.
+// Town plots (where they stand is in land.js). Restoring (level 1) and upgrading (2) give a level 1 generator; level 3 gives a level 2.
 export const PLOTS = [
-  { id: 'tavern', m: 'b_tavern', q: 2, r: -3, n: 'The Drowsy Kraken', d: 'The inn where sailors swap tall tales.', cost: [0, 400, 1200], gen: 'hearth', start: 1 },
-  { id: 'home1', m: 'b_home_A', q: -2, r: 4, n: "Fisher's Cottage", d: "Fen's little home by the water.", cost: [150, 500, 1400], gen: 'sea' },
-  { id: 'forge', m: 'b_blacksmith', q: 4, r: -2, n: 'Ironbark Forge', d: 'Its fire went out in the storm.', cost: [300, 800, 2000], gen: 'forge' },
-  { id: 'market', m: 'b_market', q: -3, r: -1, n: 'Harbour Market', d: 'Stalls for fish, spice and trinkets.', cost: [450, 1000, 2400], gen: 'coin' },
-  { id: 'windmill', m: 'b_windmill', q: -7, r: 1, n: 'Old Windmill', d: 'Grinds the flour for the whole cove.', cost: [600, 1300, 3000], gen: 'bake' },
-  { id: 'temple', m: 'b_church', q: -2, r: -5, n: 'Temple of the Tide', d: 'The bell that calls the boats home.', cost: [800, 1600, 3600], gen: 'lamp' },
-  { id: 'home2', m: 'b_home_B', q: 3, r: 2, n: "Weaver's House", d: 'Sails, nets and warm wool.', cost: [700, 1500, 3400], gen: 'cloth' },
-  { id: 'mill', m: 'b_lumbermill', q: -6, r: 5, n: 'Sawmill', d: 'Planks for every repair in town.', cost: [900, 1800, 4000], gen: 'wood' },
-  { id: 'home3', m: 'b_home_A', q: 1, r: 6, n: 'Harbour Cottage', d: 'Empty since the storm. Gives energy and gems.', cost: [500, 1200, 2600] },
-  { id: 'tower', m: 'b_tower_A', q: 7, r: -1, n: 'Stargazer Tower', d: "Mirel's tower. Something glows inside.", cost: [1500, 3000, 6000], gen: 'alch' },
-  { id: 'roost', m: 'b_tower_B', q: 7, r: -5, n: 'Dragon Roost', d: 'Dragons nest here and help the town. Each level adds a nest.', cost: [600, 1800, 4000], dragon: 'ember' },
-  { id: 'keep', m: 'b_castle', q: 4, r: -7, n: 'Hearthcove Keep', d: 'The old keep on the hill. Its vault holds gems.', cost: [3000, 6000, 12000], gen: 'gem' },
+  { id: 'tavern', m: 'b_tavern', n: 'The Drowsy Kraken', d: 'The inn where sailors swap tall tales.', cost: [0, 400, 1200], gen: 'hearth', start: 1 },
+  { id: 'home1', m: 'b_home_A', n: "Fisher's Cottage", d: "Fen's little home by the water.", cost: [150, 500, 1400], gen: 'sea' },
+  { id: 'forge', m: 'b_blacksmith', n: 'Ironbark Forge', d: 'Its fire went out in the storm.', cost: [300, 800, 2000], gen: 'forge' },
+  { id: 'market', m: 'b_market', n: 'Harbour Market', d: 'Stalls for fish, spice and trinkets.', cost: [450, 1000, 2400], gen: 'coin' },
+  { id: 'windmill', m: 'b_windmill', n: 'Old Windmill', d: 'Grinds the flour for the whole cove.', cost: [600, 1300, 3000], gen: 'bake' },
+  { id: 'temple', m: 'b_church', n: 'Temple of the Tide', d: 'The bell that calls the boats home.', cost: [800, 1600, 3600], gen: 'lamp' },
+  { id: 'home2', m: 'b_home_B', n: "Weaver's House", d: 'Sails, nets and warm wool.', cost: [700, 1500, 3400], gen: 'cloth' },
+  { id: 'mill', m: 'b_lumbermill', n: 'Sawmill', d: 'Planks for every repair in town.', cost: [900, 1800, 4000], gen: 'wood' },
+  { id: 'home3', m: 'b_home_A', n: 'Harbour Cottage', d: 'Empty since the storm. Gives energy and gems.', cost: [500, 1200, 2600] },
+  { id: 'tower', m: 'b_tower_A', n: 'Stargazer Tower', d: "Mirel's tower. Something glows inside.", cost: [1500, 3000, 6000], gen: 'alch' },
+  { id: 'roost', m: 'b_tower_B', n: 'Dragon Roost', d: 'Dragons nest here and help the town. Each level adds a nest.', cost: [600, 1800, 4000], dragon: 'ember' },
+  { id: 'keep', m: 'b_castle', n: 'Hearthcove Keep', d: 'The old keep on the hill. Its vault holds gems.', cost: [3000, 6000, 12000], gen: 'gem' },
 ];
 // Level III takes four level I trunks. You start with one, so the Market's second level gives gold instead of a fifth.
 export const plotGifts = (p, lv) => p.gen === 'coin' && lv === 2 ? [{ k: 'coin', t: 5 }] : p.gen ? [{ g: p.gen, l: lv === 3 ? 2 : 1 }] : p.dragon ? [{ k: BREEDS[lv - 1], t: 1 }, { k: BREEDS[lv - 1], t: 1 }] : [{ k: 'bolt', t: Math.min(3, lv) }, { k: 'gem', t: lv }];

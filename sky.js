@@ -32,7 +32,7 @@ float sn2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sh2(
   const BODY = kind => `#include <normal_fragment_maps>
 if(uSnow>.001){
   vec3 wn=normalize((vec4(normalize(vNormal)${kind === 3 ? '' : '*(gl_FrontFacing?1.:-1.)'},0.)*viewMatrix).xyz),wp=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz,c0=diffuseColor.rgb;
-  float nz=sn2(wp.xz*3.1)*.6+sn2(wp.xz*9.7)*.4,up=smoothstep(${kind === 3 ? '-.1,.45' : '.36,.62'},wn.y+(nz-.5)*${kind === 3 ? '1.1' : '.36'}),w=${kind === 3 ? '.82' : '.95'};
+  float nz=sn2(wp.xz*3.1)*.6+sn2(wp.xz*9.7)*.4,up=smoothstep(${kind === 3 ? '-.1,.45' : '.36,.62'},wn.y+(nz-.5)*${kind === 3 ? '1.1' : '.36'}),w=${kind === 3 ? '.82' : kind === 4 ? '(.18+.5*smoothstep(.45,.7,nz))' : '.95'};
   ${kind === 2 ? 'w*=1.-.55*step(c0.r+.18,c0.b);' : kind === 1 ? `float grass=step(c0.b*1.25,c0.g)*step(c0.r*.98,c0.g),water=step(c0.r+.08,c0.b);
   w=mix(mix(.36,.98-.22*smoothstep(.6,.85,sn2(wp.xz*.55+7.)),grass),0.,water);` : ''}
   diffuseColor.rgb=mix(c0,vec3(.86,.92,1.),up*w*uSnow);
@@ -41,7 +41,7 @@ if(uSnow>.001){
     for (const x of [].concat(m)) {
       if (!x || !x.isMeshStandardMaterial || seen.has(x)) continue; seen.add(x);
       if (/WindowGlass/.test(x.name)) { glass.add(x); continue }
-      const kind = tile ? 1 : /Leaves|Leaf|Vine/.test(x.name) ? 3 : x.vertexColors && !x.map ? 2 : 0;
+      const kind = tile ? 1 : /Paving/.test(x.name) ? 4 : /Leaves|Leaf|Vine/.test(x.name) ? 3 : x.vertexColors && !x.map ? 2 : 0;
       x.onBeforeCompile = s => { s.uniforms.uSnow = U.snow; s.fragmentShader = HEAD + s.fragmentShader.replace('#include <normal_fragment_maps>', BODY(kind)) };
       x.customProgramCacheKey = () => 'snow' + kind; x.needsUpdate = true;
     }
