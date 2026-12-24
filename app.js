@@ -1,17 +1,18 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import * as R from './rules.js?v=9f5304321f';
-import {LOOK,STYLE_NAMES} from './rooms.js?v=9f5304321f';
-import {buildHouse,buildRuin,buildYard,mergeStatic,makeStyler,stepCritter,chimneyTops,houseHeight,HOUSES,piece} from './houses.js?v=9f5304321f';
-import {grandPieces} from './grand.js?v=9f5304321f';
-import {makeSky} from './sky.js?v=9f5304321f';
-import * as FE from './fest.js?v=9f5304321f';
-import {festUI} from './festui.js?v=9f5304321f';
+import * as R from './rules.js?v=31d559cf91';
+import {LOOK,STYLE_NAMES} from './rooms.js?v=31d559cf91';
+import {buildHouse,buildRuin,buildYard,mergeStatic,makeStyler,stepCritter,chimneyTops,houseHeight,HOUSES,piece} from './houses.js?v=31d559cf91';
+import {grandPieces} from './grand.js?v=31d559cf91';
+import {makeSky} from './sky.js?v=31d559cf91';
+import * as FE from './fest.js?v=31d559cf91';
+import {festUI} from './festui.js?v=31d559cf91';
+import {makeSound} from './sound.js?v=31d559cf91';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;
-const VERSION='0.11.0';
+const VERSION='0.12.0';
 const SAVE='hearthcove-preview-v1'; // keep this key: saves must survive updates
 $('ver').textContent='v'+VERSION;
 if(navigator.standalone)document.documentElement.classList.add('sa');
@@ -43,11 +44,12 @@ window.claude?.hot?.snapshot?.(()=>S);
 const fmt=n=>n.toLocaleString('en-US');
 /* settings: tap your portrait */
 function openSettings(){
-  S.set||={};const on=(k,d)=>S.set[k]??d,day=on('tod','auto')==='day',snow=on('snow',1)!==0;
+  S.set||={};const on=(k,d)=>S.set[k]??d,sw=(k,d,t,x)=>`<button class="setr${on(k,d)?' on':''}" data-k="${k}"><b>${t}<small>${x}</small></b><i>${on(k,d)?'On':'Off'}</i></button>`,day=on('tod','auto')==='day',snow=on('snow',1)!==0;
   modal(`<h2 class="tt">Level ${S.lvl}</h2><p class="sm">${S.xp} of ${R.xpNeed(S.lvl)} stars to the next level</p><div class="setl">
     <button class="setr${day?'':' on'}" data-k="tod"><b>Day and night<small>${day?'It is always daytime':'Follows the time on your phone'}</small></b><i>${day?'Off':'On'}</i></button>
-    <button class="setr${snow?' on':''}" data-k="snow"><b>Snow in winter<small>December to February</small></b><i>${snow?'On':'Off'}</i></button></div><p class="sm" style="margin:8px 0 0">Version ${VERSION}</p>`);
-  $('mBody').querySelectorAll('.setr').forEach(b=>b.onclick=()=>{if(b.dataset.k==='tod')S.set.tod=day?'auto':'day';else S.set.snow=snow?0:1;save();town&&town.sky.options(S.set);town&&town.festDeco();openSettings()});
+    <button class="setr${snow?' on':''}" data-k="snow"><b>Snow in winter<small>December to February</small></b><i>${snow?'On':'Off'}</i></button>
+    ${sw('music',1,'Music','Day, evening and festival tunes')}${sw('sfx',1,'Sounds','Merging, serving, building')}${navigator.audioSession?sw('loud',0,'Play on silent','Hear the game even with the silent switch on'):''}</div><p class="sm" style="margin:8px 0 0">Version ${VERSION}</p>`);
+  $('mBody').querySelectorAll('.setr').forEach(b=>b.onclick=()=>{if(b.dataset.k==='tod')S.set.tod=day?'auto':'day';else if(b.dataset.k==='snow')S.set.snow=snow?0:1;else S.set[b.dataset.k]=on(b.dataset.k,b.dataset.k==='loud'?0:1)?0:1;save();snd.options(S.set);town&&town.sky.options(S.set);town&&town.festDeco();openSettings()});
 }
 $('ava').parentElement.onclick=openSettings;
 $('ava').innerHTML=`<img src="${I.v_Rogue}" alt="">`;
@@ -170,7 +172,7 @@ function tapCell(i){
   if(c.g){
     if(S.energy<=0){shake(i);$('pE').click();return}
     const j=nearestEmpty(i);if(j<0){toast('<div class="t tt">Board is full</div><div class="s tt">Burn or store something</div>');shake(i);return}
-    S.energy--;hit('tap');
+    S.energy--;hit('tap');snd.play('tap');
     const d=R.genDrop(c,Math.random,S);S.board[j]=d;discover(d.k,d.t,false);if(CH[d.k].dragon&&d.t===0)toast(`<img src="${icon(d)}" alt=""><div class="t tt">A dragon egg!</div><div class="s tt">Merge two to hatch it</div>`,1600);
     popItem(i);drawItem(j);flyOut(i,j);hud();select(i);after();return;
   }
@@ -183,7 +185,7 @@ function collect(i){
   const ch=CH[c.k];
   {
     const v=ch.val[c.t],p=cellCenter(i);
-    S.board[i]=null;drawItem(i);select(-1);hit('collect');
+    S.board[i]=null;drawItem(i);select(-1);hit('collect');if(c.k==='coin')snd.play('coin');else snd.play('merge',{step:6});
     if(c.k==='coin')fly(coinImg,p,'pC',()=>{S.coins+=v;hud();bump('pC');save()});
     else if(c.k==='gem')fly(gemImg,p,'pG',()=>{S.gems+=v;hud();bump('pG');save()});
     else fly(I.bolt1,p,'pE',()=>{S.energy+=v;hud();bump('pE');save()});
@@ -194,7 +196,7 @@ function discover(k,t,show=true){
   if(t>(S.disc[k]??-1)){S.disc[k]=t;if(show&&t>0)toast(`<img src="${I[CH[k].items[t]]}" alt=""><div class="t tt">New: ${CH[k].names[t]}!</div>`,1500);levelUps(R.addXp(S,3));return true}
   return false;
 }
-function levelUps(n){if(!n)return;setTimeout(()=>{toast(`<svg viewBox="0 0 40 40" width="90" height="90"><use href="#i-star"/></svg><div class="t tt">Level ${S.lvl}!</div><div class="s tt">+10 gems, +30 energy</div>`,2000);hud();town&&town.refresh()},700)}
+function levelUps(n){if(!n)return;setTimeout(()=>{snd.play('level');toast(`<svg viewBox="0 0 40 40" width="90" height="90"><use href="#i-star"/></svg><div class="t tt">Level ${S.lvl}!</div><div class="s tt">+10 gems, +30 energy</div>`,2000);hud();town&&town.refresh()},700)}
 function move(a,b){
   if(a===b)return;
   const A=S.board[a],B=S.board[b];
@@ -202,14 +204,15 @@ function move(a,b){
   if(k==='merge'||k==='unseal'){
     S.board[a]=null;S.board[b]={k:A.k,t:A.t+1};drawItem(a);drawItem(b,'pop');
     const p=cellCenter(b);burst(p.x,p.y,cs*(k==='unseal'?1.4:1.2));
-    hit('merge');hit('make',1,A.k,A.t+1);discover(A.k,A.t+1);select(b);after();return;
+    snd.play('merge',{step:A.t+1});hit('merge');hit('make',1,A.k,A.t+1);discover(A.k,A.t+1);select(b);after();return;
   }
   if(k==='gen'){
     const l=(A.l||1)+1;S.board[a]=null;S.board[b]={g:A.g,l};drawItem(a);drawItem(b,'pop');
     const p=cellCenter(b);burst(p.x,p.y,cs*1.6);toast(`<img src="${I[GEN[A.g].img]}" alt=""><div class="t tt">${GEN[A.g].n} ${ROMAN[l]}!</div><div class="s tt">Makes better items now</div>`,1600);
     select(b);after();return;
   }
-  if(k==='spare'){ // the level III one stays where you dropped, the other turns into treasure
+  if(k==='gen')snd.play('merge',{step:7});
+  if(k==='spare'){snd.play('level'); // the level III one stays where you dropped, the other turns into treasure
     const g=A.g,c={...R.SPARE};S.board[b]={g,l:R.GEN_MAX};S.board[a]=c;drawItem(b,'pop');drawItem(a,'pop');const p=cellCenter(a);burst(p.x,p.y,cs*1.5);
     toast(`<img src="${icon(c)}" alt=""><div class="t tt">Spare ${GEN[g].n.toLowerCase()} opened!</div><div class="s tt">${CH[c.k].names[c.t]} inside</div>`,1800);discover(c.k,c.t,false);select(a);after();return;
   }
@@ -253,7 +256,7 @@ grid.addEventListener('pointerup',endDrag);grid.addEventListener('pointercancel'
 function burn(i){
   const c=S.board[i];
   if(c.g||c.s||CH[c.k].collect||CH[c.k].dragon){toast(`<div class="t tt">Can't burn that</div><div class="s tt">${c.g?'Generators stay on the board':c.s?'Free it first':CH[c.k].dragon?'Dragons are too precious':'Tap it to collect instead'}</div>`);drawItem(i);return}
-  const e=R.burnItem(S,c);S.board[i]=null;drawItem(i);select(-1);hit('burn');
+  const e=R.burnItem(S,c);S.board[i]=null;drawItem(i);select(-1);hit('burn');snd.play('merge',{rate:.5,v:.7});
   const r=$('fireB').getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2,60);
   if(e)fly(I.bolt1,{x:r.left+r.width/2,y:r.top},'pE',()=>{hud();bump('pE')});
   after();
@@ -337,8 +340,10 @@ function checkDay(){
   if(r.paid){hud();toast(`<div class="t tt">Yesterday's tasks</div><div class="s tt">+${r.paid} energy you hadn't collected</div>`,2400)}
 }
 /* winter festival: its own board (festui.js); this opens, refreshes and closes it with the calendar */
-const fest=festUI({S:()=>S,I,toast,burst,fly,flyTo,hud,bump,save,modal,closeModal,coinImg,gemImg,now:()=>festNow().getTime(),deco:()=>town&&town.festDeco(),see(){showView('town');fest.button();town&&town.lookPlaza()},back:b=>{hud();if(b){drawOrders();markWanted()}else town&&town.refresh()}});
-function festHello(){S.fest.hi=1;save();modal(`<div class="fw"><h2 class="tt">Winter festival!</h2><img class="big" src="${I.christmas_tree_decorated}" alt=""><p>Until 6 January. Serve orders to earn snowflakes, then spend them on the festival's own frozen board. Merge next to ice to melt it.<br><b>Win decorations your town keeps.</b></p><button class="btn tt" id="fGo">Take a look</button></div>`);$('fGo').onclick=()=>{closeModal();fest.open()}}
+const snd=makeSound(f=>'audio/'+f+'.mp3'+vq(f));
+function pickMusic(){snd.scene(fest.isOpen()?'fest':town&&town.sky.night>.6?'eve':'day')}
+const fest=festUI({sound:(k,o)=>snd.play(k,o),scene:()=>setTimeout(pickMusic),S:()=>S,I,toast,burst,fly,flyTo,hud,bump,save,modal,closeModal,coinImg,gemImg,now:()=>festNow().getTime(),deco:()=>town&&town.festDeco(),see(){showView('town');fest.button();town&&town.lookPlaza()},back:b=>{hud();if(b){drawOrders();markWanted()}else town&&town.refresh()}});
+function festHello(){S.fest.hi=1;save();modal(`<div class="fw"><h2 class="tt">Winter festival!</h2><img class="fpic" src="${I.christmas_tree_decorated}" alt=""><p>Until 6 January. Serve orders to earn snowflakes, then spend them on the festival's own frozen board. Merge next to ice to melt it.<br><b>Win decorations your town keeps.</b></p><button class="btn tt" id="fGo">Take a look</button></div>`);$('fGo').onclick=()=>{closeModal();fest.open()}}
 let festFix=null;const festNow=()=>festFix||new Date();
 function checkFest(){
   const d=festNow(),r=FE.festTick(S,d,R.dayKey(d.getTime()));fest.button();if(!r.ev)return;save();
@@ -363,10 +368,10 @@ function openDaily(){
     <div><h2 class="tt">Today's tasks</h2><div class="dts">${rows}${chest}</div><p class="sm">New tasks in ${hms(R.msToTomorrow(Date.now()))}</p></div></div>`);
   const at=e=>{const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}};
   const pay=(p,g)=>{burst(p.x,p.y,80);const go=(src,id,n)=>n&&fly(src,p,id,()=>{hud();bump(id)});go(I.bolt1,'pE',g.energy);go(coinImg,'pC',g.coins);go(gemImg,'pG',g.gems);save();dailyDot()};
-  const gn=$('gNow');if(gn)gn.onclick=()=>{const p=at(gn),g=R.claimGift(S);if(!g)return;pay(p,g);openDaily();
+  const gn=$('gNow');if(gn)gn.onclick=()=>{const p=at(gn),g=R.claimGift(S);if(!g)return;snd.play('serve');pay(p,g);openDaily();
     toast(`<img src="${I[g.img]}" alt=""><div class="t tt">${g.n}!</div>${g.items?'<div class="s tt">Items are waiting on the board</div>':''}`,2000);refreshBoard()};
-  $('mBody').querySelectorAll('.dt .claim[data-i]').forEach(b=>b.onclick=()=>{const p=at(b),e=R.claimTask(S,+b.dataset.i);if(!e)return;pay(p,{energy:e});openDaily();refreshBoard()});
-  const cb=$('dChest');if(cb)cb.onclick=()=>{const p=at(cb),c=R.claimChest(S);if(!c)return;pay(p,c);openDaily();refreshBoard();toast(`<img src="${I.chest_coins||I.chest}" alt=""><div class="t tt">Bonus chest!</div><div class="s tt">+${c.energy} energy, +${c.gems} gems, +${c.coins} coins</div>`,2200)};
+  $('mBody').querySelectorAll('.dt .claim[data-i]').forEach(b=>b.onclick=()=>{const p=at(b),e=R.claimTask(S,+b.dataset.i);if(!e)return;snd.play('serve');pay(p,{energy:e});openDaily();refreshBoard()});
+  const cb=$('dChest');if(cb)cb.onclick=()=>{const p=at(cb),c=R.claimChest(S);if(!c)return;snd.play('level');pay(p,c);openDaily();refreshBoard();toast(`<img src="${I.chest_coins||I.chest}" alt=""><div class="t tt">Bonus chest!</div><div class="s tt">+${c.energy} energy, +${c.gems} gems, +${c.coins} coins</div>`,2200)};
 }
 function refreshBoard(){if($('board').classList.contains('on')){drawOrders();if(S.gifts.length)setTimeout(placeGifts,900)}}
 $('dailyT').onclick=openDaily;
@@ -413,7 +418,7 @@ $('orders').addEventListener('click',e=>{
   const card=b.closest('.ord'),cr=card.getBoundingClientRect();
   o.wants.forEach(w=>{const i=S.board.findIndex(c=>c&&!c.g&&!c.s&&c.k===w.k&&c.t===w.t);if(i>=0){const p=cellCenter(i);S.board[i]=null;drawItem(i);
     flyTo(I[CH[w.k].items[w.t]],p,{getBoundingClientRect:()=>({left:cr.left,top:cr.top,width:60,height:60})})}});
-  const oc=Math.round(o.coins*R.goldMult(S));S.orders=S.orders.filter(x=>x!==o);S.coins+=oc;S.energy+=o.e;if(o.egg)S.gifts.push({k:o.egg,t:0});const ups=R.addXp(S,o.xp),fk=FE.earnFlakes(S,o);hit('serve');save();
+  const oc=Math.round(o.coins*R.goldMult(S));S.orders=S.orders.filter(x=>x!==o);S.coins+=oc;S.energy+=o.e;if(o.egg)S.gifts.push({k:o.egg,t:0});const ups=R.addXp(S,o.xp),fk=FE.earnFlakes(S,o);hit('serve');snd.play('serve');snd.play('coin',{at:.45,v:.7});save();
   setTimeout(()=>{
     card.classList.add('out');
     const p={x:cr.left+cr.width/2,y:cr.top+cr.height/2};
@@ -464,7 +469,7 @@ async function townBuffer(){
   }
 }
 // the ?v= must be the same one sw.js saved, or offline play breaks and updates show old models (build.mjs fills in GV)
-const GV={"town":"09e81d1336","extra":"de9ee586e4","interior":"065227171a","house":"42966da485","nature":"82b0b8f622"};const vq=f=>GV[f]?'?v='+GV[f]:'';
+const GV={"town":"09e81d1336","extra":"de9ee586e4","interior":"065227171a","house":"42966da485","nature":"82b0b8f622","m_day":"26120e5f57","m_eve":"e775153a49","m_fest":"84db53d427","s_build":"5731e79858","s_coin":"34abe377fd","s_level":"85493f7373","s_merge":"89cb6c52be","s_serve":"88366b9471","s_tap":"7b97efe418"};const vq=f=>GV[f]?'?v='+GV[f]:'';
 async function glbBuffer(f,v){
   try{const r=await fetch('assets/'+f+'.glb'+vq(f));if(!r.ok)throw 0;return await r.arrayBuffer()}
   catch(e){await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='assets/'+f+'.js'+vq(f);sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});return b64ToBuf(window[v])}
@@ -791,6 +796,7 @@ async function startTown(){
           const run=(ax,az,bx,bz)=>{const L=Math.hypot(bx-ax,bz-az),m=Math.round(L/.62);for(let k=0;k<=m;k++){const t=k/m,sag=Math.abs(Math.sin(t*L/2*Math.PI))*.28;v.set(ax+(bx-ax)*t,y-sag,az+(bz-az)*t).applyMatrix4(g.matrixWorld);p.push(v.x,v.y,v.z)}};run(x0,z1,x1,z1);run(x0,z0,x0,z1);run(x1,z0,x1,z1)}}
       sky.roofLights(p)}else sky.roofLights([]);
     if(sky.ready)lampLight();snowTown(decoG);decoG.traverse(m=>{if(m.isMesh)m.castShadow=true})}
+  let sceneT=0;
   function stepTrain(dt){if(!train)return;train.a-=dt*.32;train.cars.forEach((o,k)=>{const a=train.a+k*.35;o.position.set(train.c.x+Math.cos(a)*train.r,.09,train.c.z+Math.sin(a)*train.r);o.rotation.y=-a+Math.PI})}
   festDeco();
   // dust puffs for building
@@ -886,9 +892,9 @@ async function startTown(){
     // scaffolding phase
     const old=plotObj[p.id];const sc=get('building_scaffolding');sc.position.copy(pp);sc.scale.setScalar(.01);sc.userData.grow=0;sc.userData.base=2.4;world.add(sc);
     dust(pp);
-    setTimeout(()=>{dust(pp);},500);
+    setTimeout(()=>{dust(pp);},500);for(const k of [0,.28,.56,.84])snd.play2('build',{at:k});
     const lv=++S.plots[p.id];const gifts=R.plotGifts(p,lv);S.gifts.push(...gifts);if(p.gen)S.unl[p.gen]=1;const ups=R.addXp(S,R.PLOT_XP*lv);save();
-    setTimeout(()=>{world.remove(sc);setPlot(p,true);dust(pp);buildMarks();hud();
+    setTimeout(()=>{snd.play('level',{v:.8});world.remove(sc);setPlot(p,true);dust(pp);buildMarks();hud();
       toast(`<img src="${icon(gifts[0])}" alt=""><div class="t tt">${p.n} · ${lv}/3</div><div class="s tt">${gifts[0].g?GEN[gifts[0].g].n+' '+ROMAN[gifts[0].l]+' is on its way to the board':'Gifts are waiting on the board'}</div>`,2200);levelUps(ups)},1100);
     if(old)old.userData.shrink=0;
     growing.push(sc);
@@ -973,8 +979,8 @@ async function startTown(){
   const SAY={Horse:'Neigh!',Cow:'Moo!',Sheep:'Baa!',Pig:'Oink!',Llama:'Hmmm!',Pug:'Woof!',Dog:'Woof!',Cat:'Meow!'};
   function petIt(c,x,y){const now=performance.now();c.to=null;c.wait=2.5;
     for(let k=0;k<5;k++){const e=document.createElement('div');e.className='fx heart';e.innerHTML='<svg viewBox="0 0 40 40"><use href="#i-heart"/></svg>';e.style.cssText=`left:${x+(Math.random()-.5)*34}px;top:${y-8}px;--dx:${(Math.random()-.5)*50}px;animation-delay:${k*90}ms`;document.body.appendChild(e);setTimeout(()=>e.remove(),1500)}
-    toast(`<div class="t tt">${SAY[c.kind]||'!'}</div>`,900);if(now-(c.petted||-1e9)>1500){c.petted=now;hit('pet')}}
-  function talk(name){hit('hello');const w=walkers.find(x=>x.name===name);if(w){w.wait=3;setWalking(w,false);w.face=new THREE.Vector3(cam.position.x,0,cam.position.z);if(w.cheer){w.cheer.reset().setLoop(THREE.LoopOnce,1).play();w.cheer.weight=1;setTimeout(()=>w.cheer&&(w.cheer.weight=0),1400)}}
+    toast(`<div class="t tt">${SAY[c.kind]||'!'}</div>`,900);if(now-(c.petted||-1e9)>1500){c.petted=now;hit('pet');snd.play('merge',{step:8,v:.6})}}
+  function talk(name){hit('hello');snd.play('merge',{step:5,v:.5});const w=walkers.find(x=>x.name===name);if(w){w.wait=3;setWalking(w,false);w.face=new THREE.Vector3(cam.position.x,0,cam.position.z);if(w.cheer){w.cheer.reset().setLoop(THREE.LoopOnce,1).play();w.cheer.weight=1;setTimeout(()=>w.cheer&&(w.cheer.weight=0),1400)}}
     toast(`<div class="t tt">${name}</div><div class="s tt">${LINES[Math.floor(Math.random()*LINES.length)]}</div>`,2200)}
   // gulls circling over the island
   const gullM=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.8}),tipM=new THREE.MeshStandardMaterial({color:0x4a4f5a,roughness:.8}),beakM=new THREE.MeshStandardMaterial({color:0xffb43a});
@@ -1493,13 +1499,13 @@ async function startTown(){
   function buy(spot){
     const room=roomOf(),style=inside.preview.style,own=S.rooms?.[room.id]?.[spot]!=null;
     if(!own&&S.coins<R.spotCost(room,spot)){toast('<div class="t tt">Not enough coins</div><div class="s tt">Serve orders on the board</div>');return}
-    const res=R.buySpot(S,room,spot,style);if(!res)return;if(!own)hit('deco');
+    const res=R.buySpot(S,room,spot,style);if(!res)return;if(!own)hit('deco');snd.play('build');snd.play('merge',{step:own?3:6,at:.12});
     inside.preview=null;$('pick').classList.remove('on');inside.anim=own?null:spot;save();hud();
     if(own){buildSpot(room,spot);return}
     const a=LOOK[room.id].anchor[spot],ro=house.rooms[room.id].pos;v3.set(a[0]+ro.x,a[1]+ro.y,a[2]+ro.z).project(rCam);const p={x:(v3.x+1)/2*wrap.clientWidth,y:(1-v3.y)/2*wrap.clientHeight};
     burst(p.x,p.y,70);
     if(avatar){const an=LOOK[room.id].anchor[spot];avatar.to=new THREE.Vector3(Math.max(-3.8,Math.min(3.8,an[0]+1.2)),0,Math.max(-3.8,Math.min(3.8,an[2]+1.2)))}
-    if(res.roomDone){buildHouseView();drawRoomUI();toast(`<svg viewBox="0 0 40 40" width="80" height="80"><use href="#i-star"/></svg><div class="t tt">${room.n} finished!</div><div class="s tt">+${res.energy} energy${res.buildingDone?' · Trophy earned':''}</div>`,2400);
+    if(res.roomDone){snd.play('level',{at:.4});buildHouseView();drawRoomUI();toast(`<svg viewBox="0 0 40 40" width="80" height="80"><use href="#i-star"/></svg><div class="t tt">${room.n} finished!</div><div class="s tt">+${res.energy} energy${res.buildingDone?' · Trophy earned':''}</div>`,2400);
       const nx=R.buildingRooms(room.b).find(r=>R.roomOpen(S,r)&&!R.roomDone(S,r));if(nx)setTimeout(()=>toast(`<div class="t tt">${nx.n} unlocked!</div>`,1600),2500)}
     else{buildSpot(room,spot);drawRoomUI()}
     fly(I.bolt1,p,'pE',()=>{bump('pE')});
@@ -1540,7 +1546,7 @@ async function startTown(){
      const st=c.right*2/2048*8,sx=Math.round(rig.tx/st)*st,sz=Math.round(rig.tz/st)*st;sun.position.set(sx+sky.pos[0],sky.pos[1],sz+sky.pos[2]);sun.target.position.set(sx,0,sz)}
     critters.forEach(c=>stepCritter(c,dt));
     boats.forEach((b,i)=>{if(b!==sailer){b.position.y=-.12+Math.sin(t*1.3+i*2)*.04;b.rotation.z=Math.sin(t*1.1+i)*.05}});
-    stepTrain(dt);stepLife(dt,t);stepSea(dt,t);sky.step(dt,t,cam,rig.tx,rig.tz);
+    stepTrain(dt);stepLife(dt,t);stepSea(dt,t);sky.step(dt,t,cam,rig.tx,rig.tz);if((sceneT-=dt)<0){sceneT=3;pickMusic()}
     for(const o of Object.values(plotObj))o.traverse(m=>{if(m.userData.lift!=null){m.userData.lift+=dt;const up=Math.min(1,m.userData.lift*1.8)*9;m.position.y+=up-(m.userData.lifted||0);m.userData.lifted=up}});
     clouds.forEach((c,i)=>{c.position.x+=Math.sin(t*.2+i)*.002});
     fliers.forEach(f=>{const a=t*f.sp+f.ph;f.o.position.set(f.c.x+Math.cos(a)*f.r,f.h+Math.sin(t*1.3+f.ph)*.25,f.c.z+Math.sin(a)*f.r);f.o.rotation.y=-a;f.mx.update(dt)});
@@ -1550,7 +1556,7 @@ async function startTown(){
     for(let i=puffs.length-1;i>=0;i--){const m=puffs[i];m.userData.t+=dt;m.position.addScaledVector(m.userData.v,dt);m.userData.v.multiplyScalar(.93);m.scale.setScalar(1+m.userData.t*2);m.material.opacity=Math.max(0,1-m.userData.t*1.6);if(m.userData.t>.7){world.remove(m);puffs.splice(i,1)}}
     RD.render(scene,cam);placeMarks();
   }
-  snowTown(world);sky.ready=1;S.set||={};sky.options(S.set);
+  snowTown(world);sky.ready=1;S.set||={};sky.options(S.set);snd.options(S.set);
   frame();
   town={sky,festDeco,lookPlaza(){goal.tx=0;goal.tz=.4;goal.dist=fitDist()*.42},animalScreen:()=>critters.map(c=>{const v=c.o.getWorldPosition(new THREE.Vector3());v.y+=.16;v.project(cam);const r=wrap.getBoundingClientRect();return {kind:c.kind,x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}}).filter(a=>a.x>90&&a.x<r0().x-90&&a.y>(innerHeight<500?90:230)&&a.y<r0().y-110),animals:()=>critters.map(c=>({kind:c.kind,x:c.o.position.x,z:c.o.position.z,idle:!!c.idle})),room:k=>focusRoom(k),rebuild(){PLOTS.forEach(p=>setPlot(p,false));buildMarks()},inside:()=>inside,enter:enterBuilding,exit:exitRoom,pick:s=>openPick(s),buy:s=>buy(s),resize:townResize,open:id=>openPlot(PLOTS.find(p=>p.id===id)),refresh(){buildMarks();resize()},dragons,life:()=>({walkers:walkers.map(w=>[w.name,+w.o.position.x.toFixed(1),+w.o.position.z.toFixed(1)]),gulls:gulls.length,boat:[+sailer.position.x.toFixed(1),+sailer.position.z.toFixed(1)],head:(()=>{const d=new THREE.Vector3(1,0,0).applyQuaternion(sailer.quaternion);return [+d.x.toFixed(2),+d.z.toFixed(2)]})(),puffs:puffsS.length,fan:plotObj.windmill.children.some(c=>c.userData.part==='fan')}),reopen(){if(openP&&sheet.classList.contains('on'))openPlot(openP)}};
   window.__town=Object.assign(T0,{RD,scene,cam,rig,goal,boats,tick,rScene,rCam,step(sec,fps=12){T0.paused=true;const r=RD.render;RD.render=()=>{};for(let k=0;k<sec*fps;k++)tick(1/fps);RD.render=r;RD.shadowMap.needsUpdate=true;tick(.001);return {calls:RD.info.render.calls,tris:RD.info.render.triangles}}});
@@ -1562,7 +1568,7 @@ async function startTown(){
 /* boot */
 S=load();
 hud();drawOrders();
-window.__S=()=>S;window.__hc={fest,FE,festDate:d=>{festFix=d;checkFest()},town:()=>town,openDaily,checkDay,hit,tapCell,openBook,sendToRoost,placeGifts,showView,after,drawBoard};
+window.__S=()=>S;window.__hc={snd,festHello,fest,FE,festDate:d=>{festFix=d;checkFest()},town:()=>town,openDaily,checkDay,hit,tapCell,openBook,sendToRoost,placeGifts,showView,after,drawBoard};
 startTown().catch(e=>{$('lmsg').textContent='Could not load: '+e.message;console.error(e)});
 if(location.hash==='#board')showView('board');
 }

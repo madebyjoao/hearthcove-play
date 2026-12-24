@@ -1,5 +1,5 @@
 // The Winter festival screen: a frozen board of its own. Rules are in fest.js.
-import * as F from './fest.js?v=9f5304321f';
+import * as F from './fest.js?v=31d559cf91';
 const CSS = `
 #fest{position:absolute;inset:0;z-index:28;display:none;overflow:hidden;background:linear-gradient(#1c2c6e 0,#3c5cb0 30%,#7fa6e0 52%,#e9f2ff 52.3%,#cfe0f8 100%);flex-direction:column;align-items:center;padding:calc(var(--sat) + 66px) calc(var(--sar) + 8px) calc(var(--sab) + 10px) calc(var(--sal) + 8px);gap:8px}
 #fest.on{display:flex}#fInfo{margin-top:auto;margin-bottom:auto}
@@ -30,7 +30,7 @@ const CSS = `
 #festT{left:calc(var(--sal) + 14px);top:calc(var(--sat) + 232px);width:44px;height:44px;border-radius:14px;display:none}#festT svg{width:32px;height:32px}#festT.live{display:grid}.inroom #festT{display:none!important}
 #festT span{position:absolute;left:50%;transform:translateX(-50%);bottom:-9px;background:#2f6fd0;color:#fff;border:2px solid #fff;border-radius:9px;font:800 11px/13px Nunito;padding:0 5px}
 .ord.festc{background:#e6f0ff}.ord.festc b{color:#2f5fb0}
-.fw{display:grid;gap:8px;justify-items:center}.fw .big{width:112px;height:112px;object-fit:contain}
+.fw{display:grid;gap:8px;justify-items:center}.fw .fpic{width:112px;height:112px;object-fit:contain}
 @media (orientation:landscape) and (max-height:520px){#festT{left:calc(var(--sal) + 118px);top:calc(var(--sat) + 128px)}
  #fest.on{display:grid;grid-template-columns:auto minmax(0,340px);grid-template-rows:auto auto 1fr;justify-content:center;align-content:center;column-gap:18px;padding-top:calc(var(--sat) + 56px)}#fGridBox{grid-column:1;grid-row:1/4}#fHead{grid-column:2;grid-row:1}#fTrack{grid-column:2;grid-row:2;max-width:300px;gap:5px;justify-self:center}.fs{height:42px}#fInfo{grid-column:2;grid-row:3;align-self:start}}
 `;
@@ -70,7 +70,7 @@ export function festUI(o) {
   const ctr = i => { const r = cells[i].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } };
   function reward(r, p, title, src) { // pay-out animation, then a card for decorations
     if (r.energy) setTimeout(() => fly(I.bolt1, p, 'pE', () => { hud(); bump('pE') }), 150); if (r.gems) setTimeout(() => fly(gemImg, p, 'pG', () => { hud(); bump('pG') }), 260); if (r.coins) setTimeout(() => fly(coinImg, p, 'pC', () => { hud(); bump('pC') }), 200);
-    if (r.deco) { o.deco(); setTimeout(() => { o.modal(`<div class="fw"><h2 class="tt">${title}</h2><img class="big" src="${src}" alt=""><p><b>${F.DECO[r.deco].n}</b> for your town!<br>${F.DECO[r.deco].d}. Yours to keep.${r.gems ? `<br>+${r.gems} gems` : ''}</p><button class="btn tt" id="fSee">See it in town</button></div>`); $('fSee').onclick = () => { o.closeModal(); on = false; el.classList.remove('on'); o.see() } }, 700) }
+    if (r.deco) { o.deco(); setTimeout(() => { o.modal(`<div class="fw"><h2 class="tt">${title}</h2><img class="fpic" src="${src}" alt=""><p><b>${F.DECO[r.deco].n}</b> for your town!<br>${F.DECO[r.deco].d}. Yours to keep.${r.gems ? `<br>+${r.gems} gems` : ''}</p><button class="btn tt" id="fSee">See it in town</button></div>`); $('fSee').onclick = () => { o.closeModal(); on = false; o.scene && o.scene(); el.classList.remove('on'); o.see() } }, 700) }
     else toast(`<img src="${src}" alt=""><div class="t tt">${title}</div><div class="s tt">+${rewT(r)}</div>`, 1900);
   }
   function tap(i) {
@@ -82,7 +82,7 @@ export function festUI(o) {
   }
   function move(a, b) {
     const q = F.festMove(S(), a, b); sel = -1; if (!q) { draw(); return } if (q.kind === 'move') { save(); draw(); return }
-    save(); draw(); cell(b, 'pop'); const p = ctr(b); burst(p.x, p.y, cs * 1.2); q.cracked.forEach(i => i !== b && cell(i, 'crack')); o.sound && o.sound('merge', q.t);
+    save(); draw(); cell(b, 'pop'); const p = ctr(b); burst(p.x, p.y, cs * 1.2); q.cracked.forEach(i => i !== b && cell(i, 'crack')); o.sound && o.sound('merge', { step: q.t }); if (q.cracked.length) o.sound && o.sound('merge', { rate: 0.55, v: 0.6, at: 0.09 }); if (q.first || q.melted) o.sound && o.sound('level', { at: 0.25 }); if (q.found.length) o.sound && o.sound('coin', { at: 0.2 });
     q.found.forEach(([i, r]) => { const c = ctr(i); burst(c.x, c.y, cs); reward(r, c, 'Found in the ice!', r.energy ? I.bolt3 || I.bolt2 : r.gems ? I.Gems_Pile_Small : I.coins_2) });
     if (q.left) toast(`<div class="t tt">+${q.left} coins</div><div class="s tt">for the snowflakes you had left</div>`, 1800);
     if (q.first) reward(q.first, p, q.tree ? 'Festival complete!' : nm(q.t) + '!', img(q.t));
@@ -98,8 +98,8 @@ export function festUI(o) {
   const up = e => { if (!d) return; const q = d; d = null; if (q.g) { q.g.remove(); cells[q.i].style.opacity = ''; if (q.h >= 0) cells[q.h].classList.remove('hl'); const b = at(e.clientX, e.clientY); if (b >= 0 && b !== q.i) move(q.i, b); return } tap(q.i) };
   grid.addEventListener('pointerup', up); grid.addEventListener('pointercancel', up);
   $('fTrack').addEventListener('click', e => { const s = e.target.closest('.fs'); if (!s) return; const t = +s.dataset.t, f = S().fest, r = F.FREW[t]; info(`<b>${f.best >= t ? nm(t) : 'Step ' + (t + 1)}</b>${r ? (f.best >= t ? 'Reward collected: ' : 'First time you make it: ') + rewT(r) + '.' : 'Keep merging!'}`) });
-  function open() { if (!S().fest) return; on = true; seen = true; wasBoard = document.getElementById('board').classList.contains('on'); el.classList.add('on'); sel = -1; draw(); layout(); layout() }
-  function close() { on = false; el.classList.remove('on'); button(); o.back && o.back(wasBoard) }
+  function open() { if (!S().fest) return; on = true; seen = true; o.scene && o.scene(); wasBoard = document.getElementById('board').classList.contains('on'); el.classList.add('on'); sel = -1; draw(); layout(); layout() }
+  function close() { on = false; o.scene && o.scene(); el.classList.remove('on'); button(); o.back && o.back(wasBoard) }
   function button() { const f = S().fest; bt.classList.toggle('live', !!f); if (f) { bt.querySelector('span').textContent = f.tree ? '✓' : f.fl; bt.classList.toggle('dot', !f.tree && f.fl >= 10 && !seen) } }
   bt.onclick = open; addEventListener('resize', () => { if (on) { layout(); setTimeout(layout, 300) } });
   return { open, close, draw, button, isOpen: () => on, move, tap, layout };
