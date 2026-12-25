@@ -1,21 +1,23 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import * as R from './rules.js?v=1949495135';
-import {LOOK,STYLE_NAMES} from './rooms.js?v=1949495135';
-import {buildHouse,buildRuin,buildYard,mergeStatic,makeStyler,stepCritter,chimneyTops,houseHeight,HOUSES,piece} from './houses.js?v=1949495135';
-import {grandPieces} from './grand.js?v=1949495135';
-import {makeSky} from './sky.js?v=1949495135';
-import * as FE from './fest.js?v=1949495135';
-import {festUI} from './festui.js?v=1949495135';
-import {makeSound} from './sound.js?v=1949495135';
-import * as LD from './land.js?v=1949495135';
-import {PARKS,makeParks} from './parks.js?v=1949495135';
-import {placeUI} from './placeui.js?v=1949495135';
+import * as R from './rules.js?v=0de6f16aad';
+import {LOOK,STYLE_NAMES} from './rooms.js?v=0de6f16aad';
+import {buildHouse,buildRuin,buildYard,mergeStatic,makeStyler,stepCritter,chimneyTops,houseHeight,HOUSES,piece} from './houses.js?v=0de6f16aad';
+import {grandPieces} from './grand.js?v=0de6f16aad';
+import {makeSky} from './sky.js?v=0de6f16aad';
+import * as FE from './fest.js?v=0de6f16aad';
+import {festUI} from './festui.js?v=0de6f16aad';
+import {makeSound} from './sound.js?v=0de6f16aad';
+import * as LD from './land.js?v=0de6f16aad';
+import {PARKS,makeParks} from './parks.js?v=0de6f16aad';
+import {placeUI} from './placeui.js?v=0de6f16aad';
+import {PEOPLE,makePeople} from './people.js?v=0de6f16aad';
+import {storyUI} from './storyui.js?v=0de6f16aad';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;
-const VERSION='0.15.0';
+const VERSION='0.16.0';
 const SAVE='hearthcove-preview-v1'; // keep this key: saves must survive updates
 $('ver').textContent='v'+VERSION;
 if(navigator.standalone)document.documentElement.classList.add('sa');
@@ -314,17 +316,24 @@ function roostHtml(){
 function wireRoost(){document.querySelectorAll('.nest .tb').forEach(b=>b.onclick=()=>{const k=+b.dataset.k;const j=nearestEmpty(0);if(j<0){S.store.length<S.slots?S.store.push(S.roost[k]):S.gifts.push(S.roost[k])}else S.board[j]=S.roost[k];
   S.roost.splice(k,1);save();town&&town.dragons();town&&town.reopen()})}
 /* collection book */
-function openBook(){
+function openBook(tab){
+  if(typeof tab==='string')bookTab=tab;tab=bookTab;const colDot=R.BOOK.some(k=>R.bookDone(S,k)&&!S.trophy[k]);
+  if(tab!=='col'){modal(stories.tabs(tab,colDot)+stories.page(tab));bindTabs();stories.bind();return}
   const rows=R.BOOK.map(k=>{const ch=CH[k],d=S.disc[k]??-1,done=R.bookDone(S,k),got=S.trophy[k];
     const cells=ch.items.map((it,t)=>t<=d?`<img src="${I[it]}" alt="${ch.names[t]}">`:'<span>?</span>').join('');
     return `<div class="bk${got?' won':''}"><div class="bh"><b>${ch.n}</b><span>${Math.max(0,d+1)}/${ch.items.length}</span>${done&&!got?`<button class="claim tt" data-k="${k}">Claim <svg viewBox="0 0 40 40" class="bi"><use href="#i-gem"/></svg>${R.bookReward(k)}</button>`:got?'<svg viewBox="0 0 40 40" class="tro"><use href="#i-star"/></svg>':''}</div><div class="bc">${cells}</div></div>`}).join('');
   const n=R.BOOK.filter(k=>S.trophy[k]).length;
-  modal(`<h2 class="tt">Collection</h2><p class="sm">Find every item in a chain to win gems and a trophy. Trophies: ${n}/${R.BOOK.length}</p><div class="book">${rows}</div>`);
+  modal(`${stories.tabs('col',colDot)}<p class="sm">Find every item in a chain to win gems and a trophy. Trophies: ${n}/${R.BOOK.length}</p><div class="book">${rows}</div>`);
+  bindTabs();
   $('mBody').querySelectorAll('.claim').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(S.trophy[k]||!R.bookDone(S,k))return;S.trophy[k]=1;S.gems+=R.bookReward(k);hud();bump('pG');save();
     toast(`<svg viewBox="0 0 40 40" width="90" height="90"><use href="#i-star"/></svg><div class="t tt">${CH[k].n} complete!</div><div class="s tt">+${R.bookReward(k)} gems</div>`,1800);openBook()});
 }
-$('bookB').onclick=openBook;$('bookT').onclick=openBook;
-const bookDot=()=>{const any=R.BOOK.some(k=>R.bookDone(S,k)&&!S.trophy[k]);$('bookB').classList.toggle('dot',any);$('bookT').classList.toggle('dot',any)};
+let bookTab='story';
+const bindTabs=()=>$('mBody').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>openBook(b.dataset.t));
+// opens on the page that has something waiting
+const openJournal=()=>openBook(stories.dot()?'friends':R.BOOK.some(k=>R.bookDone(S,k)&&!S.trophy[k])?'col':undefined);
+$('bookB').onclick=openJournal;$('bookT').onclick=openJournal;
+const bookDot=()=>{const any=stories.dot()||R.BOOK.some(k=>R.bookDone(S,k)&&!S.trophy[k]);$('bookB').classList.toggle('dot',any);$('bookT').classList.toggle('dot',any)};
 
 /* daily gifts and tasks */
 const petCount=()=>town?town.animals().length:0;
@@ -344,6 +353,8 @@ function checkDay(){
 }
 /* winter festival: its own board (festui.js); this opens, refreshes and closes it with the calendar */
 const snd=makeSound(f=>'audio/'+f+'.mp3'+vq(f));
+const stories=storyUI({R,I,$,fmt,modal,closeModal,toast,hud,save,snd,burst,S:()=>S,showView:v=>showView(v),openBook:t=>openBook(t),dot:()=>bookDot(),town:()=>town,
+  goTown:()=>{if($('board').classList.contains('on'))showView('town')},idle:()=>!!town&&town.idle()&&!['board','modal','sheet','pick','toast'].some(k=>$(k).classList.contains('on'))});
 function pickMusic(){snd.scene(fest.isOpen()?'fest':town&&town.sky.night>.6?'eve':'day')}
 const fest=festUI({sound:(k,o)=>snd.play(k,o),scene:()=>setTimeout(pickMusic),S:()=>S,I,toast,burst,fly,flyTo,hud,bump,save,modal,closeModal,coinImg,gemImg,now:()=>festNow().getTime(),deco:()=>town&&town.festDeco(),see(){showView('town');fest.button();town&&town.lookPlaza()},back:b=>{hud();if(b){drawOrders();markWanted()}else town&&town.refresh()}});
 function festHello(){S.fest.hi=1;save();modal(`<div class="fw"><h2 class="tt">Winter festival!</h2><img class="fpic" src="${I.christmas_tree_decorated}" alt=""><p>Until 6 January. Serve orders to earn snowflakes, then spend them on the festival's own frozen board. Merge next to ice to melt it.<br><b>Win decorations your town keeps.</b></p><button class="btn tt" id="fGo">Take a look</button></div>`);$('fGo').onclick=()=>{closeModal();fest.open()}}
@@ -362,7 +373,7 @@ function openDaily(){
   const cells=[0,1,2,3,4,5,6].map(i=>{const g=R.dailyGift(S,week*7+i),done=i<today||(i===today&&!ready),now=i===today&&ready;
     return `<${now?'button id="gNow"':'div'} class="dg${done?' done':''}${now?' now':''}${g.big?' wide':''}"><b>Day ${i+1}</b><img src="${I[g.img]}" alt=""><span>${g.big?g.n.split(', ').map(x=>`<i>${x}</i>`).join(''):g.n}</span>${done?`<em>${sv('check')}</em>`:''}</${now?'button':'div'}>`}).join('');
   const rows=d.tasks.map((t,i)=>{const r=R.taskReady(t);
-    return `<div class="dt${t.got?' got':''}${r?' rdy':''}"><span class="di">${t.id==='make'?`<img src="${I[CH[t.k].items[t.t]]}" alt="">`:t.id==='hello'?`<img src="${I.v_Barbarian}" alt="">`:sv(TASK_IC[t.id],'')}</span><div class="dx"><b>${R.taskText(t)}</b><div class="dp"><i style="width:${Math.round(100*t.have/t.goal)}%"></i><u>${t.have}/${t.goal}</u></div></div>
+    return `<div class="dt${t.got?' got':''}${r?' rdy':''}"><span class="di">${t.id==='make'?`<img src="${I[CH[t.k].items[t.t]]}" alt="">`:t.id==='hello'?`<img src="${I.v_bram}" alt="">`:sv(TASK_IC[t.id],'')}</span><div class="dx"><b>${R.taskText(t)}</b><div class="dp"><i style="width:${Math.round(100*t.have/t.goal)}%"></i><u>${t.have}/${t.goal}</u></div></div>
       ${t.got?`<em>${sv('check')}</em>`:r?`<button class="claim tt" data-i="${i}">${sv('bolt')}${R.TASK_E}</button>`:`<span class="dr">${sv('bolt')}${R.TASK_E}</span>`}</div>`}).join('');
   const got=d.tasks.filter(t=>t.got).length,cr=R.chestReady(S);
   const chest=`<div class="dt chest${d.chest?' got':''}${cr?' rdy':''}"><span class="di"><img src="${I.chest}" alt=""></span><div class="dx"><b>Bonus chest</b><div class="dw">${sv('bolt')}${R.CHEST.energy} ${sv('gem')}${R.CHEST.gems} ${sv('coin')}${R.chestCoins(S)}</div></div>
@@ -391,24 +402,25 @@ function drawOrders(){
   const dcard=R.dailyWaiting(S)?`<div class="ord giftc dailyc"><svg viewBox="0 0 40 40"><use href="#i-cal"/></svg><b>Daily reward</b><button class="tt" id="dailyP">Open</button></div>`:'';
   const fcard=S.fest&&!S.fest.tree&&S.fest.fl>=5?`<div class="ord giftc festc"><svg viewBox="0 0 40 40"><use href="#i-flake"/></svg><b>Festival: ${S.fest.fl}</b><button class="tt" id="festP">Open</button></div>`:'';
   // orders you can serve right now jump to the front (keeping their order otherwise)
-  const list=[...S.orders.filter(o=>R.orderReady(o,h)),...S.orders.filter(o=>!R.orderReady(o,h))];
+  const so=stories.order(),all=so?[so,...S.orders]:S.orders,list=[...all.filter(o=>R.orderReady(o,h)),...all.filter(o=>!R.orderReady(o,h))];
   const readyIds=list.filter(o=>R.orderReady(o,h)).map(o=>o.id).join();
   const cards=list.map(o=>{
     const m={...h};
     const ws=o.wants.map(w=>{const k=w.k+w.t;const ok=m[k]>0;if(ok)m[k]--;return `<div class="w${ok?' ok':''}"><img src="${I[CH[w.k].items[w.t]]}" alt="${CH[w.k].names[w.t]}"></div>`}).join('');
     const rd=R.orderReady(o,h);
-    return `<div class="ord${rd?' ready':''}" data-id="${o.id}"><div class="pt"><img src="${I[o.v]}" alt=""></div><div class="nm">${o.n}</div><div class="wants">${ws}</div>
-    <div class="rw"><span><svg viewBox="0 0 40 40"><use href="#i-coin"/></svg>${Math.round(o.coins*R.goldMult(S))}</span>${o.egg?`<span><img src="${I['dr_'+o.egg+'_0']}" alt="egg"></span>`:''}<span><svg viewBox="0 0 40 40"><use href="#i-bolt"/></svg>${o.e}</span><span><svg viewBox="0 0 40 40"><use href="#i-star"/></svg>${o.xp}</span>${S.fest&&!S.fest.tree?`<span class="fk"><svg viewBox="0 0 40 40"><use href="#i-flake"/></svg>${FE.flakesFor(o)}</span>`:''}</div>
+    return `<div class="ord${rd?' ready':''}${o.story?' tale':''}" data-id="${o.id}"><div class="pt"><img src="${I[o.v]}" alt=""></div><div class="nm">${o.n}${o.story?`<b>Story ${o.i+1}/${o.of}</b>`:''}</div><div class="wants">${ws}</div>
+    <div class="rw"><span><svg viewBox="0 0 40 40"><use href="#i-coin"/></svg>${Math.round(o.coins*R.goldMult(S))}</span>${o.egg?`<span><img src="${I['dr_'+o.egg+'_0']}" alt="egg"></span>`:''}${o.e?`<span><svg viewBox="0 0 40 40"><use href="#i-bolt"/></svg>${o.e}</span>`:''}<span><svg viewBox="0 0 40 40"><use href="#i-star"/></svg>${o.xp}</span>${o.story?'<span><svg viewBox="0 0 40 40"><use href="#i-heart"/></svg>3</span>':''}${S.fest&&!S.fest.tree&&!o.story?`<span class="fk"><svg viewBox="0 0 40 40"><use href="#i-flake"/></svg>${FE.flakesFor(o)}</span>`:''}</div>
     <button class="serve tt" data-id="${o.id}">Serve</button></div>`});
-  const nr=readyIds?readyIds.split(',').length:0;
+  const nr=(readyIds?readyIds.split(',').length:0)+(so&&!R.orderReady(so,h)?1:0);
   $('orders').innerHTML=cards.slice(0,nr).join('')+gift+dcard+fcard+cards.slice(nr).join('');
   // when a new order becomes ready, scroll the row back so it shows
   if(readyIds&&readyIds!==lastReady){const el=$('orders');el.scrollTo({left:0,top:0,behavior:'smooth'})}
   lastReady=readyIds;
 }
 let lastReady='';
+const findOrder=id=>id==='story'?stories.order():S.orders.find(x=>x.id==id);
 function markWanted(){
-  const want=new Set();S.orders.forEach(o=>o.wants.forEach(w=>want.add(w.k+w.t)));
+  const want=new Set();const so=stories.order();(so?[so,...S.orders]:S.orders).forEach(o=>o.wants.forEach(w=>want.add(w.k+w.t)));
   items.forEach((e,i)=>{if(!e)return;const c=S.board[i];e.classList.toggle('want',!!(c&&!c.g&&!c.s&&want.has(c.k+c.t)))});
 }
 $('orders').addEventListener('click',e=>{
@@ -417,19 +429,19 @@ $('orders').addEventListener('click',e=>{
   if(e.target.closest('#festP')){fest.open();return}
   const card0=e.target.closest('.ord');
   const b=e.target.closest('.serve');
-  if(!b){if(card0&&!card0.classList.contains('giftc')){const o=S.orders.find(x=>x.id==card0.dataset.id);if(o){const w=o.wants[0];$('infIc').src=I[CH[w.k].items[w.t]];$('infIc').style.visibility='';
-    $('infTx').innerHTML=`<b>${o.n}</b>Wants ${o.wants.map(w=>CH[w.k].names[w.t]).join(' and ')}.<div class="ch">${chainRow(w.k,w.t)}</div>`}}return}
-  const o=S.orders.find(x=>x.id==b.dataset.id);if(!o||!R.orderReady(o,R.have(S)))return;
+  if(!b){if(card0&&!card0.classList.contains('giftc')){const o=findOrder(card0.dataset.id);if(o){const w=o.wants[0];$('infIc').src=I[CH[w.k].items[w.t]];$('infIc').style.visibility='';
+    $('infTx').innerHTML=`<b>${o.n}</b>${o.say?o.say+' ':''}Wants ${o.wants.map(w=>CH[w.k].names[w.t]).join(' and ')}.<div class="ch">${chainRow(w.k,w.t)}</div>`}}return}
+  const o=findOrder(b.dataset.id);if(!o||!R.orderReady(o,R.have(S)))return;
   const card=b.closest('.ord'),cr=card.getBoundingClientRect();
   o.wants.forEach(w=>{const i=S.board.findIndex(c=>c&&!c.g&&!c.s&&c.k===w.k&&c.t===w.t);if(i>=0){const p=cellCenter(i);S.board[i]=null;drawItem(i);
     flyTo(I[CH[w.k].items[w.t]],p,{getBoundingClientRect:()=>({left:cr.left,top:cr.top,width:60,height:60})})}});
-  const oc=Math.round(o.coins*R.goldMult(S));S.orders=S.orders.filter(x=>x!==o);S.coins+=oc;S.energy+=o.e;if(o.egg)S.gifts.push({k:o.egg,t:0});const ups=R.addXp(S,o.xp),fk=FE.earnFlakes(S,o);hit('serve');snd.play('serve');snd.play('coin',{at:.45,v:.7});save();
+  const oc=Math.round(o.coins*R.goldMult(S));S.orders=S.orders.filter(x=>x!==o);S.coins+=oc;S.energy+=o.e;if(o.egg)S.gifts.push({k:o.egg,t:0});const ups=R.addXp(S,o.xp),fk=o.story?0:FE.earnFlakes(S,o);hit('serve');stories.served(o);snd.play('serve');snd.play('coin',{at:.45,v:.7});save();
   setTimeout(()=>{
     card.classList.add('out');
     const p={x:cr.left+cr.width/2,y:cr.top+cr.height/2};
     $('vC').textContent=fmt(S.coins-oc);$('vE').textContent=S.energy-o.e;
     fly(coinImg,p,'pC',()=>{hud();bump('pC')});
-    setTimeout(()=>fly(I.bolt1,p,'pE',()=>{hud();bump('pE')}),120);
+    if(o.e)setTimeout(()=>fly(I.bolt1,p,'pE',()=>{hud();bump('pE')}),120);
     if(fk)setTimeout(()=>flyTo(flakeImg,p,{getBoundingClientRect:()=>({left:innerWidth/2-14,top:cr.bottom-20,width:28,height:28})},()=>{},34),240);
     levelUps(ups);
     setTimeout(()=>{after();if(o.egg)placeGifts()},350);
@@ -475,7 +487,7 @@ async function townBuffer(){
   }
 }
 // the ?v= must be the same one sw.js saved, or offline play breaks and updates show old models (build.mjs fills in GV)
-const GV={"town":"09e81d1336","extra":"de9ee586e4","interior":"065227171a","house":"42966da485","nature":"82b0b8f622","m_day":"26120e5f57","m_eve":"e775153a49","m_fest":"84db53d427","s_build":"5731e79858","s_coin":"34abe377fd","s_level":"85493f7373","s_merge":"89cb6c52be","s_serve":"88366b9471","s_tap":"7b97efe418"};const vq=f=>GV[f]?'?v='+GV[f]:'';
+const GV={"town":"09e81d1336","extra":"c320851df3","interior":"065227171a","house":"42966da485","nature":"82b0b8f622","m_day":"26120e5f57","m_eve":"e775153a49","m_fest":"84db53d427","s_build":"5731e79858","s_coin":"34abe377fd","s_level":"85493f7373","s_merge":"89cb6c52be","s_serve":"88366b9471","s_tap":"7b97efe418"};const vq=f=>GV[f]?'?v='+GV[f]:'';
 async function glbBuffer(f,v){
   try{const r=await fetch('assets/'+f+'.glb'+vq(f));if(!r.ok)throw 0;return await r.arrayBuffer()}
   catch(e){await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='assets/'+f+'.js'+vq(f);sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});return b64ToBuf(window[v])}
@@ -667,7 +679,7 @@ async function startTown(){
   const nearRoad=(x,z,m)=>LD.roadGap(x,z)<m;
   const sow={};const grow=(n,x,z,sc)=>{(sow[n]||=[]).push([x,z,sc,rnd()*6.283])};
   const BIG=['n_CommonTree_5','n_CommonTree_3','n_CommonTree_5','n_Pine_2','n_Pine_4','n_Pine_5'],LOW=['n_Bush_Common_Flowers','n_Bush_Common','n_Fern_1','n_Plant_1','n_Flower_3_Group','n_Flower_4_Group','n_Plant_7'];
-  const peaks=MOUNT.map(m=>hx(m[1],m[2]));const tall=(x,z)=>!peaks.some(p=>Math.hypot(p.x-x,p.z-z)<1.7)&&![snowSpot,gingerSpot].some(p=>p&&Math.hypot(p.x-x,p.z+.8-z)<1.7)&&!built(x,z,.75)&&!lotAt(x,z,.7)&&!nearRoad(x,z,.75);
+  const peaks=MOUNT.map(m=>hx(m[1],m[2]));const gates=Object.values(LD.DOOR).map(d=>hx(...d)),tall=(x,z)=>!gates.some(g=>Math.abs(g.x-x)<1.9&&z>g.z-1.2&&z<g.z+4.4)&&!peaks.some(p=>Math.hypot(p.x-x,p.z-z)<1.7)&&![snowSpot,gingerSpot].some(p=>p&&Math.hypot(p.x-x,p.z+.8-z)<1.7)&&!built(x,z,.75)&&!lotAt(x,z,.7)&&!nearRoad(x,z,.75);
   for(const [k,d] of LD.RING){
     if(road.has(k)||blocked.has(k)||taken.has(k))continue;
     const p=hx(...LD.kq(k)),x=rnd(),j=()=>(rnd()-.5);
@@ -859,9 +871,9 @@ async function startTown(){
   function houseParty(was){
     const now=R.openHouse(S);if(!was||now===was)return;const a=PLOTS.find(p=>p.id===was),b=now&&PLOTS.find(p=>p.id===now),n=R.housesDone(S),pl=Object.keys(R.PLACES).find(k=>R.PLACES[k].after===was);S.ph=1;save();
     setTimeout(()=>{snd.play('level');for(let k=0;k<7;k++)setTimeout(()=>burst(innerWidth*(.15+Math.random()*.7),innerHeight*(.15+Math.random()*.5),60+Math.random()*60),k*160);
-      modal(`<div class="fw"><h2 class="tt">${a.n} is finished!</h2><img class="fpic" src="${I.chest_coins}" alt=""><p>${b?`${n} of ${PLOTS.length} houses done. Next up:<br><b>${b.n}</b><br>${b.d}`:'<b>Every house in Hearthcove is finished.</b><br>What a town you made!'}</p>${pl?`<p>New next door: <b>${R.PLACES[pl].n}</b></p>`:''}<button class="btn tt" id="hNext">${b?'Next house':'Look at my town'}</button>${pl?`<button class="btn blue tt" id="hPark">See ${R.PLACES[pl].n}</button>`:''}</div>`);
+      modal(`<div class="fw"><h2 class="tt">${a.n} is finished!</h2><img class="fpic" src="${I.chest_coins}" alt=""><p>${b?`${n} of ${PLOTS.length} houses done. Next up:<br><b>${b.n}</b><br>${b.d}`:'<b>Every house in Hearthcove is finished.</b><br>What a town you made!'}</p>${pl?`<p>New next door: <b>${R.PLACES[pl].n}</b></p>`:''}<button class="btn tt" id="hNext">${stories.endWaiting()?'Hear the story':b?'Next house':'Look at my town'}</button>${pl?`<button class="btn blue tt" id="hPark">See ${R.PLACES[pl].n}</button>`:''}</div>`);
       if(pl)$('hPark').onclick=async()=>{closeModal();if(inside)await exitRoom();places.open(pl)};
-      $('hNext').onclick=async()=>{closeModal();if(inside)await exitRoom();if(b)goHouse(b.id);else{goal.tx=0;goal.tz=0;goal.dist=fitDist()}}},2300)}
+      $('hNext').onclick=async()=>{closeModal();if(inside)await exitRoom();if(stories.endWaiting())return;if(b)goHouse(b.id);else{goal.tx=0;goal.tz=0;goal.dist=fitDist()}}},2300)}
   function houseHello(){S.hb=1;save();const c=R.openHouse(S),p=c&&PLOTS.find(x=>x.id===c);
     modal(`<div class="fw"><h2 class="tt">One house at a time</h2><p>To keep things clear, one house is open now. Bring it to level 3 and decorate every room, and the next one opens.<br><b>Everything you built stays.</b></p>${p?`<p>Your house now: <b>${p.n}</b></p>`:''}<button class="btn tt" id="hNext">${p?'Show me':'Great'}</button></div>`);
     $('hNext').onclick=()=>{closeModal();if(p)goHouse(p.id)}}
@@ -973,19 +985,19 @@ async function startTown(){
   // ---------- town life: villagers on the roads, gulls, a sailing boat, smoke, turning sails, jumping fish ----------
   const HIDE=['1H','2H','Shield','Knife','Throwable','Crossbow','Spellbook','Wand','Staff','Axe'];
   const clipFor=(o,name)=>clips.filter(a=>a.name===name).find(a=>o.getObjectByName(a.tracks[0].name.split('.')[0]));
-  const LINES=['Lovely day for fishing!','The inn smells of stew again.','Have you seen the dragons? Wonderful!','The keep on the hill looks spooky.','I heard the market has fresh apples.','Mind the gulls, they steal biscuits!','Happy winter festival!','The storm took my roof, but look at it now.','Mirel says the stars are restless.','My feet are tired from all this walking.'];
-  const VILLAGERS=[['chr_w_Barbarian','Bram'],['chr_w_Knight','Sir Aldo'],['chr_w_Mage','Mirel'],['chr_w_Rogue_Hooded','Fen'],['chr_w_Rogue','Wren'],['chr_w_Barbarian','Tobin'],['chr_w_Rogue','Ivy'],['chr_w_Mage','Old Nell'],['chr_w_Knight','Pip'],['chr_w_Barbarian','Big Olaf'],['chr_w_Rogue','Marlo'],['chr_w_Rogue_Hooded','Sable'],['chr_w_Mage','Tansy']];
+  // the twelve villagers (people.js), light enough to walk around: clothes joined, tools joined
+  const people=makePeople(THREE,{kit:n=>lib['chr_w_'+n],prop:n=>{const o=lib[n].clone(true),g=new THREE.Group();o.position.set(0,0,0);g.add(o);return g},clone:cloneSkinned,clip:(k,n,o)=>clipFor(o,n),merge:g=>mergeStatic(THREE,g,'','people'),join:l=>BufferGeometryUtils.mergeGeometries(l)});
   const roadList=[...road].filter(k=>k!=='0,0');
   const doorAt=new Map(PLOTS.map(p=>[key(door[p.id].q,door[p.id].r),p]));
   const walkers=[],walkPick=[];
   const kq=k=>k.split(',').map(Number);
-  VILLAGERS.forEach(([m,name],i)=>{
-    if(!lib[m])return;const o=cloneSkinned(lib[m]);
-    o.traverse(c=>{if(c.isMesh){c.castShadow=true;if(HIDE.some(h=>c.name.includes(h)))c.visible=false;if(c.visible){c.userData.walker=name;walkPick.push(c)}}});
-    o.scale.setScalar(.2);world.add(o);
+  PEOPLE.forEach(({id},i)=>{
+    const o=people.build(id),name=id;
+    o.traverse(c=>{if(c.isMesh){c.castShadow=true;c.userData.walker=id;walkPick.push(c)}});
+    o.scale.multiplyScalar(.2);world.add(o);
     const mx=new THREE.AnimationMixer(o);const wc=clipFor(o,'Walking_A'),ic=clipFor(o,'Idle'),cc=clipFor(o,'Cheer');
     const walk=wc&&mx.clipAction(wc),idle=ic&&mx.clipAction(ic),cheer=cc&&mx.clipAction(cc);walk&&walk.play();idle&&(idle.play(),idle.weight=0);
-    const start=roadList[Math.floor((i+.5)*roadList.length/VILLAGERS.length)%roadList.length];
+    const start=roadList[Math.floor((i+.5)*roadList.length/PEOPLE.length)%roadList.length];
     const w={o,mx,walk,idle,cheer,name,from:start,to:start,prev:null,t:1,wait:Math.random()*.6,spd:.36+Math.random()*.08,side:(i%2?.22:-.22)};
     if(walk)walk.timeScale=w.spd/.29;
     o.position.copy(hx(...kq(start)));walkers.push(w);
@@ -1016,8 +1028,18 @@ async function startTown(){
   function petIt(c,x,y){const now=performance.now();c.to=null;c.wait=2.5;
     for(let k=0;k<5;k++){const e=document.createElement('div');e.className='fx heart';e.innerHTML='<svg viewBox="0 0 40 40"><use href="#i-heart"/></svg>';e.style.cssText=`left:${x+(Math.random()-.5)*34}px;top:${y-8}px;--dx:${(Math.random()-.5)*50}px;animation-delay:${k*90}ms`;document.body.appendChild(e);setTimeout(()=>e.remove(),1500)}
     toast(`<div class="t tt">${SAY[c.kind]||'!'}</div>`,900);if(now-(c.petted||-1e9)>1500){c.petted=now;hit('pet');snd.play('merge',{step:8,v:.6})}}
-  function talk(name){hit('hello');snd.play('merge',{step:5,v:.5});const w=walkers.find(x=>x.name===name);if(w){w.wait=3;setWalking(w,false);w.face=new THREE.Vector3(cam.position.x,0,cam.position.z);if(w.cheer){w.cheer.reset().setLoop(THREE.LoopOnce,1).play();w.cheer.weight=1;setTimeout(()=>w.cheer&&(w.cheer.weight=0),1400)}}
-    toast(`<div class="t tt">${name}</div><div class="s tt">${LINES[Math.floor(Math.random()*LINES.length)]}</div>`,2200)}
+  function talk(name){if(stories.talking())return;hit('hello');snd.play('merge',{step:5,v:.5});const w=walkers.find(x=>x.name===name);if(w){w.wait=3;setWalking(w,false);w.face=new THREE.Vector3(cam.position.x,0,cam.position.z);if(w.cheer){w.cheer.reset().setLoop(THREE.LoopOnce,1).play();w.cheer.weight=1;setTimeout(()=>w.cheer&&(w.cheer.weight=0),1400)}}
+stories.greet(name)}
+  // a talk: the villager waits at the gate and the camera comes close
+  let staged=null;
+  function stage(who,h){const w=walkers.find(x=>x.name===who);if(!w)return;places.end();closeSheet();const [q,r]=LD.DOOR[h],k=key(q,r),c=hx(q,r),land=wrap.clientWidth>wrap.clientHeight;staged=w;
+    w.from=w.to=k;w.prev=null;w.t=1;w.o.position.set(c.x+.12,0,c.z-.62);w.face=new THREE.Vector3(c.x+.12,0,c.z+20);w.wait=1e9;setWalking(w,false);if(w.cheer){w.cheer.reset().setLoop(THREE.LoopOnce,1).play();w.cheer.weight=1;setTimeout(()=>{if(w.cheer)w.cheer.weight=0},1400)}
+    goal.dist=land?4.6:7;goal.tx=c.x+(land?.3:.12);goal.tz=c.z+(land?-.25:.1)}
+  function unstage(){if(!staged)return;staged.wait=1.5;staged=null;goal.dist=fitDist()*.6}
+  // gifts from good friends stand beside their gate
+  const keepG=new THREE.Group();world.add(keepG);
+  function keeps(){keepG.clear();for(const id of stories.keepsakes()){const h=R.HOUSE_ORDER.find(x=>R.RESIDENT[x]===id),c=hx(...LD.POS[h]),m=mergeStatic(THREE,people.keepsake(id),'','out');m.scale.setScalar(.2);m.position.set(c.x-1.02,.01,c.z+2.68);m.rotation.y=.25;keepG.add(m)}snowTown(keepG)}
+  keeps();
   // gulls circling over the island
   const gullM=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.8}),tipM=new THREE.MeshStandardMaterial({color:0x4a4f5a,roughness:.8}),beakM=new THREE.MeshStandardMaterial({color:0xffb43a});
   function gull(){
@@ -1320,7 +1342,7 @@ async function startTown(){
     return {blocks:rooms.map((r,i)=>({x0:(i-n/2)*6,z0:-3,w:6,d:6,roof:'z',storeys:[{room:r.id,mat:i%2?'brick':'plaster',floor:'Floor_WoodDark',
       sides:{front:'WPW',back:'PWP',left:i?'PPP':'WPW',right:i<n-1?'---':'WPW'}}]}))};
   }
-  let inside=null,house=null,cur=null,avatar=null,houseVill=[];
+  let flying=false,inside=null,house=null,cur=null,avatar=null,houseVill=[];
   const roomOf=()=>inside&&R.buildingRooms(inside.b)[inside.i];
   const styleOf=(room,spot)=>cur&&cur.room===room&&inside.preview&&inside.preview.spot===spot?inside.preview.style:S.rooms?.[room.id]?.[spot];
   function applySurface(room,spot){
@@ -1369,9 +1391,8 @@ async function startTown(){
     if(open){room.spots.forEach(s=>buildSpot(room,s))}
     else{applySurface(room,'floor');applySurface(room,'walls');room.spots.filter(s=>s!=='floor'&&s!=='walls').slice(0,3).forEach(s=>{const g=new THREE.Group();root.add(g);mess(room,s,g)})}
     if(look.done&&R.roomDone(S,room))look.done.forEach(([n,x,y,z,ry,sc])=>{const o=iget(n);o.position.set(x,y,z);o.rotation.y=ry||0;if(sc)o.scale.setScalar(sc);root.add(o)});
-    if(look.villager&&R.roomDone(S,room)){const v=look.villager;const own=ilib[v.m],o=own?iget(v.m):cloneSkinned(lib[v.m]);o.position.set(v.x,0,v.z);o.rotation.y=v.ry;
-      const H=['1H','2H','Shield','Knife','Throwable','Crossbow','Spellbook','Wand','Staff','Axe'];o.traverse(m=>{if(m.isMesh&&H.some(h=>m.name.includes(h)))m.visible=false});
-      const mx=new THREE.AnimationMixer(o);const cl=(own?ilib._anims:clips).filter(a=>a.name==='Idle').find(a=>o.getObjectByName(a.tracks[0].name.split('.')[0]));if(cl)mx.clipAction(cl).play();
+    if(look.villager&&R.roomDone(S,room)){const v=look.villager,o=people.build(v.who);o.position.set(v.x,0,v.z);o.rotation.y=v.ry;
+      const mx=new THREE.AnimationMixer(o);const cl=clipFor(o,'Idle');if(cl)mx.clipAction(cl).play();
       root.add(o);houseVill.push(mx)}
   }
   // fog and boards over a room that is still locked
@@ -1477,13 +1498,14 @@ async function startTown(){
     closeSheet();
     const p=PLOTS.find(x=>x.id===b),o=plotObj[b];
     // fly in: the camera swoops to the building and its roof lifts away
+    flying=true;
     const ld=loadInterior();
     goal.tx=hx(p.q,p.r).x;goal.tz=hx(p.q,p.r).z;goal.dist=fitDist()*.28;
     if(o)o.traverse(m=>{if(m.userData.part==='roof')m.userData.lift=0});
     await wait(650);fade.style.opacity=1;await ld;await wait(300);
     roomPan=0;camInit=false;
     const list=R.buildingRooms(b);let i=list.findIndex(r=>R.roomOpen(S,r)&&!R.roomDone(S,r));if(i<0)i=0;
-    inside={b,i,preview:null};document.body.classList.add('inroom');
+    flying=false;inside={b,i,preview:null};document.body.classList.add('inroom');
     buildHouseView();
     // start a little further out and settle onto the room
     fitRoomCam();rCam.position.copy(camGoal).sub(camAt).multiplyScalar(1.6).add(camAt);camLook.copy(camAt);rCam.lookAt(camAt);
@@ -1595,7 +1617,7 @@ async function startTown(){
   snowTown(world);sky.ready=1;S.set||={};sky.options(S.set);snd.options(S.set);
   frame();
   parks.pixels(wrap.clientHeight*RD.getPixelRatio());
-  town={goHouse,setPark,places,houseHello,houseParty,land:()=>({LD,plaza:[gingerSpot,snowSpot]}),lot:id=>LD.LOTS[PARKS[id].after],sky,festDeco,lookPlaza(){goal.tx=0;goal.tz=.4;goal.dist=fitDist()*.42},animalScreen:()=>critters.map(c=>{const v=c.o.getWorldPosition(new THREE.Vector3());v.y+=.16;v.project(cam);const r=wrap.getBoundingClientRect();return {kind:c.kind,x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}}).filter(a=>a.x>90&&a.x<r0().x-90&&a.y>(innerHeight<500?90:230)&&a.y<r0().y-110&&document.elementFromPoint(a.x,a.y)?.tagName==='CANVAS'),animals:()=>critters.map(c=>({kind:c.kind,x:c.o.position.x,z:c.o.position.z,idle:!!c.idle})),room:k=>focusRoom(k),rebuild(){PLOTS.forEach(p=>setPlot(p,false));buildMarks()},inside:()=>inside,enter:enterBuilding,exit:exitRoom,pick:s=>openPick(s),buy:s=>buy(s),resize:townResize,open:id=>openPlot(PLOTS.find(p=>p.id===id)),refresh(){buildMarks();resize()},dragons,life:()=>({walkers:walkers.map(w=>[w.name,+w.o.position.x.toFixed(1),+w.o.position.z.toFixed(1)]),gulls:gulls.length,boat:[+sailer.position.x.toFixed(1),+sailer.position.z.toFixed(1)],head:(()=>{const d=new THREE.Vector3(1,0,0).applyQuaternion(sailer.quaternion);return [+d.x.toFixed(2),+d.z.toFixed(2)]})(),puffs:puffsS.length,fan:plotObj.windmill.children.some(c=>c.userData.part==='fan')}),reopen(){if(openP&&sheet.classList.contains('on'))openPlot(openP)}};
+  town={stage,unstage,keeps,goHouse,setPark,places,idle:()=>!inside&&!peek&&!flying,people,walkers:()=>walkers,houseHello,houseParty,land:()=>({LD,plaza:[gingerSpot,snowSpot]}),lot:id=>LD.LOTS[PARKS[id].after],sky,festDeco,lookPlaza(){goal.tx=0;goal.tz=.4;goal.dist=fitDist()*.42},animalScreen:()=>critters.map(c=>{const v=c.o.getWorldPosition(new THREE.Vector3());v.y+=.16;v.project(cam);const r=wrap.getBoundingClientRect();return {kind:c.kind,x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}}).filter(a=>a.x>90&&a.x<r0().x-90&&a.y>(innerHeight<500?90:230)&&a.y<r0().y-110&&document.elementFromPoint(a.x,a.y)?.tagName==='CANVAS'),animals:()=>critters.map(c=>({kind:c.kind,x:c.o.position.x,z:c.o.position.z,idle:!!c.idle})),room:k=>focusRoom(k),rebuild(){PLOTS.forEach(p=>setPlot(p,false));buildMarks()},inside:()=>inside,enter:enterBuilding,exit:exitRoom,pick:s=>openPick(s),buy:s=>buy(s),resize:townResize,open:id=>openPlot(PLOTS.find(p=>p.id===id)),refresh(){buildMarks();resize()},dragons,life:()=>({walkers:walkers.map(w=>[w.name,+w.o.position.x.toFixed(1),+w.o.position.z.toFixed(1)]),gulls:gulls.length,boat:[+sailer.position.x.toFixed(1),+sailer.position.z.toFixed(1)],head:(()=>{const d=new THREE.Vector3(1,0,0).applyQuaternion(sailer.quaternion);return [+d.x.toFixed(2),+d.z.toFixed(2)]})(),puffs:puffsS.length,fan:plotObj.windmill.children.some(c=>c.userData.part==='fan')}),reopen(){if(openP&&sheet.classList.contains('on'))openPlot(openP)}};
   window.__town=Object.assign(T0,{RD,scene,cam,rig,goal,boats,tick,rScene,rCam,step(sec,fps=12){T0.paused=true;const r=RD.render;RD.render=()=>{};for(let k=0;k<sec*fps;k++)tick(1/fps);RD.render=r;RD.shadowMap.needsUpdate=true;tick(.001);return {calls:RD.info.render.calls,tris:RD.info.render.triangles}}});
   $('lbar').style.width='100%';setTimeout(()=>$('loading').remove(),150);
   // first look at the calendar: returning players see today's gift as soon as the town is up

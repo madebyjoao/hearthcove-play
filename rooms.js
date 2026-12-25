@@ -7,7 +7,7 @@ export const STYLE_NAMES = ['Rustic', 'Seaside', 'Festive'];
 export const LOOK = {
   inn_common: {
     window: [-5, 2.4, 2.6],
-    villager: { m: 'chr_bram', x: -4.2, z: 0.8, ry: P, name: 'Bram' },
+    villager: { who: 'bram', x: -4.2, z: 0.8, ry: P, name: 'Bram' },
     anchor: { floor: [1.5, 0.2, 3.8], walls: [-4.9, 3.8, -2.5], bar: [-2.6, 1.6, 0.8], tables: [1.5, 1.4, 2], fire: [1.8, 2.6, -4.4], light: [3.8, 3.2, -4.6], corner: [-3.8, 1.4, -3.8] },
     spots: {
       floor: [{ n: 'Oak planks', sw: '#a8743f', tex: { kind: 'planks', a: '#a8743f', b: '#8d5f31' } },
@@ -91,7 +91,7 @@ const Q = Math.PI / 4;
 Object.assign(LOOK, {
   fish_loft: {
     window: [-5, 2.4, 2.8],
-    villager: { m: 'chr_fen', x: 1.6, z: 0.6, ry: Q, name: 'Fen' },
+    villager: { who: 'fen', x: 1.6, z: 0.6, ry: Q, name: 'Fen' },
     anchor: { floor: [2.5, 0.2, 3.8], walls: [-4.9, 3.8, -2.5], nets: [-4, 1.2, -2], bench: [1.6, 1.6, -4], lantern: [3.6, 2, -4.2], crates: [-3.8, 1.4, 3.8] },
     spots: {
       floor: [{ n: 'Tarred planks', sw: '#6f5136', tex: { kind: 'planks', a: '#7a5a3c', b: '#5c412a' } },
@@ -277,7 +277,7 @@ Object.assign(LOOK, {
   },
   forge_armoury: {
     window: [-5, 2.7, 3.2],
-    villager: { m: 'chr_aldo', x: 3, z: -0.6, ry: 0.8, name: 'Sir Aldo' },
+    villager: { who: 'aldo', x: 3, z: -0.6, ry: 0.8, name: 'Sir Aldo' },
     anchor: { floor: [2.5, 0.2, 3.8], walls: [-4.9, 4, 0.8], racks: [-4.4, 1.9, -1.8], stands: [0.5, 2.4, -3.6], banners: [3.8, 3.6, -4.6], display: [0.8, 1.8, 1.4] },
     spots: {
       floor: STONE_FLOORS,
@@ -463,7 +463,7 @@ Object.assign(LOOK, {
   },
   inn_quarters: {
     window: [-5, 2.8, 2.6],
-    villager: { m: 'chr_bram', x: -2.2, z: 3.2, ry: 0.9, name: 'Bram' },
+    villager: { who: 'bram', x: -2.2, z: 3.2, ry: 0.9, name: 'Bram' },
     anchor: { floor: [2.8, 0.2, 3.9], walls: [-4.9, 4.4, 0.6], bed: [-3, 1.6, -3.2], fire: [1.4, 2.8, -4.4], books: [4, 3, -4.5], chair: [1.2, 1.6, -1], desk: [-4.1, 1.7, 1.2], rug: [1, 0.2, 1.8] },
     spots: {
       floor: BOARD_FLOORS,
@@ -504,7 +504,7 @@ const glights = (torches, stands, stars) => [
 const drapes = (at, cols) => cols.map(([n, sw, c, c2]) => ({ n, sw, proc: at.map(([x, y, z, ry]) => ({ k: 'piece', f: 'drape', at: [x, y, z], ry, a: [c, c2, 3, 1.2] })) }));
 Object.assign(LOOK, {
   temple_hall: {
-    names: GRAND, window: [-5, 2.8, 0], villager: { m: 'chr_w_Rogue_Hooded', x: 2.6, z: -2.2, ry: 0.5, name: 'Brother Sable' },
+    names: GRAND, window: [-5, 2.8, 0], villager: { who: 'sable', x: 2.6, z: -2.2, ry: 0.5, name: 'Brother Sable' },
     anchor: { floor: [2.8, 0.2, 3.9], walls: [-4.9, 4.7, 0], altar: [0, 1.9, -3.4], pews: [-1.8, 1, 1.6], candles: [-2.7, 2.6, -3.8], banners: [-4.8, 3.6, -3], glass: [0.1, 4.6, -4.8] },
     spots: {
       floor: gfloors('#f4f7f8', '#4f93b8', 'Sea marble'), walls: gwalls('#e9f1f3', '#5a9cbc', 'White and sea panels'),
@@ -527,7 +527,7 @@ Object.assign(LOOK, {
     },
   },
   roost_hatch: {
-    names: GRAND, window: [-5, 2.8, 3], dragons: 1, villager: { m: 'chr_w_Barbarian', x: 3.7, z: -0.8, ry: -0.6, name: 'Big Olaf' },
+    names: GRAND, window: [-5, 2.8, 3], dragons: 1, villager: { who: 'olaf', x: 3.7, z: -0.8, ry: -0.6, name: 'Big Olaf' },
     anchor: { floor: [2.8, 0.2, 3.9], walls: [-4.9, 4.7, 0.4], nests: [-0.6, 1.4, -1], warmer: [3.8, 2.4, -3.9], bowls: [1.2, 0.9, 2.3], lanterns: [-4.2, 2.4, -4.4] },
     spots: {
       floor: gfloors('#f3ead8', '#b5583a', 'Ember marble'), walls: gwalls('#8f3a2c', '#f2c94c', 'Ember panels'),
@@ -538,7 +538,7 @@ Object.assign(LOOK, {
     },
   },
   star_study: {
-    names: GRAND, window: [-5, 2.8, -1], villager: { m: 'chr_w_Mage', x: 2.4, z: -1.9, ry: 0.4, name: 'Mirel' },
+    names: GRAND, window: [-5, 2.8, -1], villager: { who: 'mirel', x: 2.4, z: -1.9, ry: 0.4, name: 'Mirel' },
     anchor: { floor: [2.8, 0.2, 3.9], walls: [-4.9, 4.7, 1.2], desk: [2.4, 2, -3.8], books: [-2.4, 3.2, -4.4], potions: [-4.5, 2.6, 2.6], rug: [0.4, 0.2, 1.2], light: [4.3, 3, -1.6] },
     spots: {
       floor: gfloors('#f3ead8', '#7a4a9a', 'Violet marble'), walls: gwalls('#6a4490', '#f2c94c', 'Violet panels'),
@@ -575,7 +575,7 @@ Object.assign(LOOK, {
     },
   },
   keep_throne: {
-    names: GRAND, window: [-5, 2.8, 0.4], villager: { m: 'chr_w_Knight', x: 2.6, z: -1.6, ry: 0.4, name: 'Sir Pip' },
+    names: GRAND, window: [-5, 2.8, 0.4], villager: { who: 'pip', x: 2.6, z: -1.6, ry: 0.4, name: 'Sir Pip' },
     anchor: { floor: [3.2, 0.2, 3.9], walls: [-4.9, 4.7, 2], throne: [0, 2.8, -3.4], carpet: [0, 0.2, 2.2], banners: [-4.8, 3.6, -2.2], torches: [2.2, 3.8, -4.7], pillars: [-3.9, 3.4, 3.4] },
     spots: {
       floor: gfloors('#f3ead8', '#8e2f3a'), walls: gwalls('#8e2f3a', '#f2c94c'),

@@ -88,10 +88,11 @@ export const PLOTS = [
 export const plotGifts = (p, lv) => p.gen === 'coin' && lv === 2 ? [{ k: 'coin', t: 5 }] : p.gen ? [{ g: p.gen, l: lv === 3 ? 2 : 1 }] : p.dragon ? [{ k: BREEDS[lv - 1], t: 1 }, { k: BREEDS[lv - 1], t: 1 }] : [{ k: 'bolt', t: Math.min(3, lv) }, { k: 'gem', t: lv }];
 export const PLOT_XP = 15;
 
-export const VIL = [
-  { id: 'v_Barbarian', n: 'Bram, innkeeper' }, { id: 'v_Knight', n: 'Sir Aldo' },
-  { id: 'v_Mage', n: 'Mirel the sage' }, { id: 'v_Rogue_Hooded', n: 'Fen the fisher' },
-];
+// who lives where; you meet a villager when their house opens (the first four are around from the start)
+export const RESIDENT = { tavern: 'bram', home1: 'fen', forge: 'aldo', roost: 'olaf', home3: 'marlo', market: 'tansy', windmill: 'tobin', home2: 'nell', temple: 'sable', mill: 'wren', tower: 'mirel', keep: 'pip' };
+export const NAMES = { bram: 'Bram', fen: 'Fen', aldo: 'Sir Aldo', olaf: 'Big Olaf', marlo: 'Marlo', tansy: 'Tansy', tobin: 'Tobin', nell: 'Old Nell', sable: 'Brother Sable', wren: 'Wren', mirel: 'Mirel', pip: 'Sir Pip' };
+const EARLY = ['bram', 'aldo', 'mirel', 'fen'];
+export const met = S => [...EARLY, ...HOUSE_ORDER.filter(h => !EARLY.includes(RESIDENT[h]) && ((S.plots[h] || 0) > 0 || openHouse(S) === h)).map(h => RESIDENT[h])];
 
 export const xpNeed = lvl => 30 + 15 * (lvl - 1);
 export const STORE_START = 4, STORE_MAX = 12, STORE_STEP = 2, STORE_COST = 20;
@@ -123,6 +124,7 @@ export function migrate(s, now = Date.now()) {
     // fields added in 0.3
     s.roost ||= []; s.trophy ||= {}; s.emberAcc ||= 0; s.tideAcc ||= 0; s.tideAt ||= now;
     s.rooms ||= {};
+    { const old = { v_Barbarian: 'bram', v_Knight: 'aldo', v_Mage: 'mirel', v_Rogue_Hooded: 'fen' }; for (const o of s.orders || []) if (old[o.v]) { o.n = NAMES[old[o.v]]; o.v = 'v_' + old[o.v] } }   // 0.16: new portraits
     for (const p of PLOTS) s.plots[p.id] ??= 0;
     return s;
   }
@@ -188,7 +190,7 @@ export function burnItem(S, c) {
 
 export function newOrder(S, rnd = Math.random) {
   const pool = ORDER_CHAINS.filter(k => S.unl[k]);
-  const v = VIL[S.oid % VIL.length]; S.oid++;
+  const who = met(S), v = who[S.oid % who.length]; S.oid++;
   const r = rnd(), n = r < 0.55 ? 1 : (r < 0.92 || S.lvl < 6) ? 2 : 3;
   const wants = [];
   for (let i = 0; i < n; i++) {
@@ -200,7 +202,7 @@ export function newOrder(S, rnd = Math.random) {
   }
   const V = wants.reduce((a, w) => a + 2 ** w.t, 0);
   const egg = S.plots.roost > 0 && rnd() < ORDER_EGG ? BREEDS[Math.floor(rnd() * 3)] : null;
-  return { id: S.oid, v: v.id, n: v.n, wants, egg, coins: Math.round(V * 20 + 20), xp: Math.ceil(V / 2) + 2, e: Math.max(1, Math.round(V * 0.4)) };
+  return { id: S.oid, v: 'v_' + v, n: NAMES[v], wants, egg, coins: Math.round(V * 20 + 20), xp: Math.ceil(V / 2) + 2, e: Math.max(1, Math.round(V * 0.4)) };
 }
 
 export function addXp(S, x) {

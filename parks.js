@@ -1,6 +1,6 @@
 // Public places: they open next to a finished house and are restored piece by piece, each piece in one of three styles.
 // Built in kit units like the houses (walls 3 high), centred on 0,0 with the front at +z; the town scales them by TS.
-import { PLACES } from './rules.js?v=1949495135';
+import { PLACES } from './rules.js?v=0de6f16aad';
 export const PARK_STYLES = ['Cottage', 'Seaside', 'Royal'];
 // Names, prices and pieces are in rules.js (PLACES); here is where things stand. gate: x of the gate in the front fence.
 const W = 20, D = 16.4;
